@@ -1,0 +1,2 @@
+// courses types placeholder.
+

@@ -1,0 +1,2 @@
+// attendance types placeholder.
+

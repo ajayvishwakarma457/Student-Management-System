@@ -1,0 +1,103 @@
+import type { ErrorRequestHandler } from 'express';
+import mongoose from 'mongoose';
+import { ZodError } from 'zod';
+
+import { ApiError } from '../utils/api-error.js';
+
+export const errorMiddleware: ErrorRequestHandler = (
+  error,
+  req,
+  res,
+  next
+) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+
+  let statusCode = 500;
+  let message = 'Internal server error';
+  let errors: unknown[] = [];
+
+  // Custom application errors
+  if (error instanceof ApiError) {
+    statusCode = error.statusCode;
+    message = error.message;
+    errors = error.errors;
+  }
+
+  // Zod validation errors
+  else if (error instanceof ZodError) {
+    statusCode = 400;
+    message = 'Validation failed';
+
+    errors = error.issues.map((issue) => ({
+      field: issue.path.join('.'),
+      message: issue.message,
+    }));
+  }
+
+  // Mongoose validation errors
+  else if (error instanceof mongoose.Error.ValidationError) {
+    statusCode = 400;
+    message = 'Database validation failed';
+
+    errors = Object.values(error.errors).map((err) => ({
+      field: err.path,
+      message: 'Invalid field value',
+    }));
+  }
+
+  // Invalid MongoDB ObjectId or cast errors
+  else if (error instanceof mongoose.Error.CastError) {
+    statusCode = 400;
+    message = `Invalid value for ${error.path}`;
+  }
+
+  // MongoDB duplicate key errors
+  else if (
+    error instanceof mongoose.mongo.MongoServerError &&
+    error.code === 11000
+  ) {
+    statusCode = 409;
+    message = 'Record already exists';
+  }
+
+  // Malformed JSON request
+  else if (error?.type === 'entity.parse.failed') {
+    statusCode = 400;
+    message = 'Invalid JSON request body';
+  }
+
+  // Request body too large
+  else if (error?.type === 'entity.too.large') {
+    statusCode = 413;
+    message = 'Request body too large';
+  }
+
+  // Structured error logging
+  if (statusCode >= 500) {
+    req.log.error(
+      {
+        errorName: error instanceof Error
+          ? error.name
+          : 'UnknownError',
+        statusCode,
+      },
+      'Application error'
+    );
+  } else {
+    req.log.warn(
+      { statusCode },
+      'Client request error'
+    );
+  }
+
+  res.status(statusCode).json({
+    success: false,
+    statusCode,
+    message,
+    errors,
+    requestId: req.id,
+  });
+};

@@ -1,0 +1,2 @@
+// OpenAPI/Swagger configuration placeholder.
+
