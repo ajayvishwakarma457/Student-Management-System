@@ -1,1 +1,69 @@
-// Authentication controller placeholder.
+import type { Request, Response } from 'express';
+
+import { authService } from './auth.service.js';
+
+import { loginSchema, refreshSchema, logoutSchema } from './auth.validation.js';
+
+import { ApiError } from '../../utils/api-error.js';
+
+class AuthController {
+  async login(req: Request, res: Response): Promise<void> {
+    const result = loginSchema.safeParse(req.body);
+
+    if (!result.success) {
+      throw new ApiError(400, 'Invalid login request');
+    }
+
+    const data = await authService.login(result.data);
+
+    res.setHeader('Cache-Control', 'no-store');
+
+    res.status(200).json({
+      success: true,
+      message: 'Login successful',
+      data,
+    });
+  }
+
+  async refresh(req: Request, res: Response): Promise<void> {
+  // 1. Validate incoming request
+  const result = refreshSchema.safeParse(req.body);
+
+  if (!result.success) {
+    throw new ApiError(400, 'Invalid refresh token request');
+  }
+
+  // 2. Rotate refresh token
+  const data = await authService.refresh(result.data);
+
+  // 3. Prevent token response caching
+  res.setHeader('Cache-Control', 'no-store');
+
+  // 4. Return new tokens
+  res.status(200).json({
+    success: true,
+    message: 'Token refreshed successfully',
+    data,
+  });
+  }
+
+  async logout(req: Request, res: Response): Promise<void> {
+  const result = logoutSchema.safeParse(req.body);
+
+  if (!result.success) {
+    throw new ApiError(400, 'Invalid logout request');
+  }
+
+  await authService.logout(result.data);
+
+  res.setHeader('Cache-Control', 'no-store');
+
+  res.status(200).json({
+    success: true,
+    message: 'Logout successful',
+  });
+}
+
+}
+
+export const authController = new AuthController();

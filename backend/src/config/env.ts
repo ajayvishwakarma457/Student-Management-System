@@ -1,5 +1,3 @@
-// Configuration placeholder.
-
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
@@ -19,14 +17,30 @@ const envSchema = z.object({
 
   JWT_SECRET: z.string().min(32),
 
-  JWT_EXPIRES_IN: z.string().min(1).default('1d'),
+  JWT_EXPIRES_IN: z
+    .string()
+    .regex(/^[1-9]\d*[smhd]$/)
+    .default('15m'),
+
+  JWT_REFRESH_SECRET: z.string().min(32),
+
+  JWT_REFRESH_EXPIRES_IN: z
+    .string()
+    .regex(/^[1-9]\d*[smhd]$/)
+    .default('7d'),
 
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
 
   CORS_ORIGIN: z.url()
-});
+}).refine(
+  (data) => data.JWT_SECRET !== data.JWT_REFRESH_SECRET,
+  {
+    message: 'Access and refresh token secrets must be different',
+    path: ['JWT_REFRESH_SECRET']
+  }
+);
 
 const result = envSchema.safeParse(process.env);
 

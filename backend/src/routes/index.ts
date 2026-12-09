@@ -11,20 +11,35 @@ import attendanceRoutes from '../modules/attendance/attendance.routes.js';
 import examRoutes from '../modules/exams/exam.routes.js';
 import resultRoutes from '../modules/results/result.routes.js';
 import userRoutes from '../modules/users/user.routes.js';
+import authRoutes from '../modules/auth/auth.routes.js';
+
+import { authenticate } from '../middleware/auth.middleware.js';
+import { authorize } from '../middleware/authorize.middleware.js';
+import { UserRole } from '../constants/roles.js';
 
 const router = Router();
 
+// Public routes
 router.use('/health', healthRoutes);
+router.use('/api/v1/auth', authRoutes);
 
-router.use('/api/v1/students', studentRoutes);
-router.use('/api/v1/student-profiles', studentProfileRoutes);
-router.use('/api/v1/teachers', teacherRoutes);
-router.use('/api/v1/courses', courseRoutes);
-router.use('/api/v1/subjects', subjectRoutes);
-router.use('/api/v1/enrollments', enrollmentRoutes);
-router.use('/api/v1/attendance', attendanceRoutes);
-router.use('/api/v1/exams', examRoutes);
-router.use('/api/v1/results', resultRoutes);
-router.use('/api/v1/users', userRoutes);
+// Protected administrative routes
+const adminRouter = Router();
+
+adminRouter.use(authenticate);
+adminRouter.use(authorize(UserRole.ADMIN));
+
+adminRouter.use('/students', studentRoutes);
+adminRouter.use('/student-profiles', studentProfileRoutes);
+adminRouter.use('/teachers', teacherRoutes);
+adminRouter.use('/courses', courseRoutes);
+adminRouter.use('/subjects', subjectRoutes);
+adminRouter.use('/enrollments', enrollmentRoutes);
+adminRouter.use('/attendance', attendanceRoutes);
+adminRouter.use('/exams', examRoutes);
+adminRouter.use('/results', resultRoutes);
+adminRouter.use('/users', userRoutes);
+
+router.use('/api/v1', adminRouter);
 
 export default router;
