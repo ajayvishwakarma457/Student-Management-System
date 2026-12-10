@@ -29,6 +29,10 @@ router.get('/me', (req, res) => {
 router.get('/profile', studentPortalController.getProfile);
 router.get('/student-profile', studentPortalController.getDetailedProfile);
 
+router.get('/courses', studentPortalController.getCourses);
+router.get('/subjects', studentPortalController.getSubjects);
+router.get('/enrollments', studentPortalController.getEnrollments);
+
 // Register future ownership-protected routes above this fallback.
 router.use((_req, _res, next) => {
   next(new ApiError(404, 'Route not found'));

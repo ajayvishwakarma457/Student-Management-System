@@ -1,3 +1,4 @@
+import type { StudentCourseQuery, StudentSubjectQuery, StudentEnrollmentQuery } from './student-portal.types.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { getStudentByUserId } from '../../utils/resource-ownership.js';
 import { ApiError } from '../../utils/api-error.js';
@@ -27,4 +28,23 @@ export const studentPortalService = {
     if (!profile) throw new ApiError(404, 'Student profile not found');
     return profile;
   },
+  async getCourses(user: AuthUser, query: StudentCourseQuery) {
+    const student = await getStudentByUserId(user);
+    const ids = await studentPortalRepository.findEligibleCourseIds(student._id);
+    return studentPortalRepository.findCourses(ids, query);
+  },
+  async getSubjects(user: AuthUser, query: StudentSubjectQuery) {
+    const student = await getStudentByUserId(user);
+    let ids = await studentPortalRepository.findEligibleCourseIds(student._id);
+    if (query.courseId) {
+      ids = ids.filter(id => id.toString() === query.courseId?.toLowerCase());
+      if (!ids.length) throw new ApiError(404, 'Resource not found');
+    }
+    return studentPortalRepository.findSubjects(ids, query);
+  },
+  async getEnrollments(user: AuthUser, query: StudentEnrollmentQuery) {
+    const student = await getStudentByUserId(user);
+    return studentPortalRepository.findEnrollments(student._id, query);
+  },
+
 };

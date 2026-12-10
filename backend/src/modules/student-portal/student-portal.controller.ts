@@ -1,3 +1,4 @@
+import { studentCourseQuerySchema, studentSubjectQuerySchema, studentEnrollmentQuerySchema } from './student-portal.validation.js';
 import type { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error.js';
 import { studentPortalService } from './student-portal.service.js';
@@ -23,4 +24,17 @@ export const studentPortalController = {
     studentProfileQuerySchema.parse(req.query);
     send(res, await studentPortalService.getDetailedProfile(actor(req)));
   },
+  async getCourses(req: Request, res: Response) {
+    const query = studentCourseQuerySchema.parse(req.query);
+    send(res, await studentPortalService.getCourses(actor(req), query));
+  },
+  async getSubjects(req: Request, res: Response) {
+    const query = studentSubjectQuerySchema.parse(req.query);
+    send(res, await studentPortalService.getSubjects(actor(req), query));
+  },
+  async getEnrollments(req: Request, res: Response) {
+    const query = studentEnrollmentQuerySchema.parse(req.query);
+    send(res, await studentPortalService.getEnrollments(actor(req), query));
+  },
+
 };

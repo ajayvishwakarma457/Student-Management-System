@@ -8,3 +8,9 @@ export type StudentPortalProfile = Pick<IStudent,
 export type StudentPortalDetailedProfile = Pick<IStudentProfile,
   '_id' | 'studentId' | 'dateOfBirth' | 'gender' | 'address' |
   'guardianName' | 'guardianPhone' | 'profileImage' | 'createdAt' | 'updatedAt'>;
+
+import type { z } from 'zod';
+import type { studentCourseQuerySchema, studentSubjectQuerySchema, studentEnrollmentQuerySchema } from './student-portal.validation.js';
+export type StudentCourseQuery = z.infer<typeof studentCourseQuerySchema>;
+export type StudentSubjectQuery = z.infer<typeof studentSubjectQuerySchema>;
+export type StudentEnrollmentQuery = z.infer<typeof studentEnrollmentQuerySchema>;
