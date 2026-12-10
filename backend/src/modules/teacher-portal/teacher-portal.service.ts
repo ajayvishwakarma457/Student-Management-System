@@ -1,3 +1,7 @@
+import { resultService } from '../results/result.service.js';
+import { assertTeacherOwnsExam } from '../../utils/resource-ownership.js';
+import { calculateResult } from '../../utils/calculate-result.js';
+import type { ResultQueryInput, CreateResultInput, UpdateResultInput } from '../results/result.validation.js';
 import { examService } from '../exams/exam.service.js';
 import { Result } from '../results/result.model.js';
 import type { ExamQueryInput, CreateExamInput, UpdateExamInput } from '../exams/exam.validation.js';
@@ -90,6 +94,34 @@ export const teacherPortalService = {
     }
     const updated = await teacherPortalRepository.updateExam(existing, ids, data);
     if (!updated) throw new ApiError(409, 'Exam changed concurrently. Please retry.');
+    return updated;
+  },
+  async getResults(user: AuthUser, query: ResultQueryInput) {
+    let ids = await teacherPortalRepository.findExamIds(await getTeacherSubjectIds(user));
+    if (query.examId) {
+      ids = ids.filter(id => id.toString() === query.examId!.toLowerCase());
+      if (!ids.length) throw new ApiError(404, 'Resource not found');
+    }
+    return teacherPortalRepository.findResults(ids, query);
+  },
+  async createResult(user: AuthUser, data: CreateResultInput) {
+    const exam = await assertTeacherOwnsExam(user, data.examId);
+    const subject = await assertTeacherOwnsSubject(user, exam.subjectId.toString());
+    const enrollment = await Enrollment.exists({ studentId: data.studentId, courseId: subject.courseId, status: { $in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } });
+    if (!enrollment) throw new ApiError(404, 'Resource not found');
+    return resultService.createResult(data);
+  },
+  async updateResult(user: AuthUser, id: string, data: UpdateResultInput) {
+    const ids = await teacherPortalRepository.findExamIds(await getTeacherSubjectIds(user));
+    const existing = await teacherPortalRepository.findResult(id, ids);
+    if (!existing) throw new ApiError(404, 'Resource not found');
+    const exam = await assertTeacherOwnsExam(user, existing.examId.toString());
+    const changes = data.obtainedMarks === undefined ? data : (() => {
+      const calculated = calculateResult(data.obtainedMarks, exam.totalMarks, exam.passingMarks);
+      return { ...data, grade: calculated.grade, status: calculated.status };
+    })();
+    const updated = await teacherPortalRepository.updateResult(existing, ids, changes);
+    if (!updated) throw new ApiError(409, 'Result changed concurrently. Please retry.');
     return updated;
   },
 };

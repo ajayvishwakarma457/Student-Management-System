@@ -1,3 +1,6 @@
+import { Result } from '../results/result.model.js';
+import type { IResult } from '../results/result.types.js';
+import type { ResultQueryInput, UpdateResultInput } from '../results/result.validation.js';
 import { Exam } from '../exams/exam.model.js';
 import type { IExam } from '../exams/exam.types.js';
 import type { ExamQueryInput, UpdateExamInput } from '../exams/exam.validation.js';
@@ -117,5 +120,25 @@ export const teacherPortalRepository = {
       updatedAt: existing.updatedAt, name: existing.name, examDate: existing.examDate,
       totalMarks: existing.totalMarks, passingMarks: existing.passingMarks,
     }, { $set: data }, { new: true }).lean().exec();
+  },
+  async findExamIds(subjectIds: Types.ObjectId[]) {
+    const exams = await Exam.find({ subjectId: { $in: subjectIds } }).select('_id').lean().exec();
+    return exams.map(exam => exam._id);
+  },
+  async findResults(examIds: Types.ObjectId[], query: ResultQueryInput) {
+    const { page, limit, studentId, grade, status, sortBy, sortOrder } = query;
+    const filter = { examId: { $in: examIds }, ...(studentId ? { studentId } : {}), ...(grade ? { grade } : {}), ...(status ? { status } : {}) };
+    const direction: 1 | -1 = sortOrder === 'asc' ? 1 : -1;
+    const [results, total] = await Promise.all([
+      Result.find(filter).sort({ [sortBy]: direction, _id: direction }).skip((page - 1) * limit).limit(limit).lean().exec(),
+      Result.countDocuments(filter).exec(),
+    ]);
+    return { results, pagination: pagination(page, limit, total) };
+  },
+  findResult(id: string, examIds: Types.ObjectId[]) {
+    return Result.findOne({ _id: id, examId: { $in: examIds } }).lean().exec();
+  },
+  updateResult(existing: IResult, examIds: Types.ObjectId[], data: UpdateResultInput & Partial<Pick<IResult, 'grade' | 'status'>>) {
+    return Result.findOneAndUpdate({ _id: existing._id, examId: { $in: examIds }, updatedAt: existing.updatedAt, obtainedMarks: existing.obtainedMarks, grade: existing.grade, status: existing.status, remarks: existing.remarks ?? { $exists: false } }, { $set: data }, { new: true, runValidators: true }).lean().exec();
   },
 };

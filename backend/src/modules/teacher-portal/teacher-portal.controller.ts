@@ -1,3 +1,4 @@
+import { resultQuerySchema, createResultSchema, updateResultSchema, resultIdSchema } from '../results/result.validation.js';
 import { examQuerySchema, createExamSchema, updateExamSchema, examIdSchema } from '../exams/exam.validation.js';
 import { attendanceQuerySchema, createAttendanceSchema, updateAttendanceSchema, attendanceIdSchema } from '../attendance/attendance.validation.js';
 import type { Request, Response } from 'express';
@@ -56,5 +57,17 @@ export const teacherPortalController = {
   async updateExam(req: Request, res: Response) {
     const { id } = examIdSchema.parse(req.params);
     send(res, await teacherPortalService.updateExam(actor(req), id, updateExamSchema.parse(req.body)));
+  },
+  async getResults(req: Request, res: Response) {
+    send(res, await teacherPortalService.getResults(actor(req), resultQuerySchema.parse(req.query)));
+  },
+  async createResult(req: Request, res: Response) {
+    const data = await teacherPortalService.createResult(actor(req), createResultSchema.parse(req.body));
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({ success: true, message: 'Result created successfully', data });
+  },
+  async updateResult(req: Request, res: Response) {
+    const { id } = resultIdSchema.parse(req.params);
+    send(res, await teacherPortalService.updateResult(actor(req), id, updateResultSchema.parse(req.body)));
   },
 };
