@@ -1,3 +1,4 @@
+import { ScopeDeniedError } from '../../utils/security-audit.js';
 import { resultService } from '../results/result.service.js';
 import { assertTeacherOwnsExam } from '../../utils/resource-ownership.js';
 import { calculateResult } from '../../utils/calculate-result.js';
@@ -20,7 +21,7 @@ async function scopedCourses(user: AuthUser, courseId?: string) {
   const ids = await getTeacherCourseIds(user);
   if (!courseId) return ids;
   const scoped = ids.filter(id => id.toString() === courseId.toLowerCase());
-  if (!scoped.length) throw new ApiError(404, 'Resource not found');
+  if (!scoped.length) throw new ScopeDeniedError();
   return scoped;
 }
 
@@ -36,7 +37,7 @@ export const teacherPortalService = {
     let ids = await getTeacherCourseIds(user);
     if (query.courseId) {
       ids = ids.filter(id => id.toString() === query.courseId!.toLowerCase());
-      if (!ids.length) throw new ApiError(404, 'Resource not found');
+      if (!ids.length) throw new ScopeDeniedError();
     }
     return teacherPortalRepository.findSubjects(ids, query);
   },
@@ -50,27 +51,27 @@ export const teacherPortalService = {
     let ids = await getTeacherSubjectIds(user);
     if (query.subjectId) {
       ids = ids.filter(id => id.toString() === query.subjectId!.toLowerCase());
-      if (!ids.length) throw new ApiError(404, 'Resource not found');
+      if (!ids.length) throw new ScopeDeniedError();
     }
     return teacherPortalRepository.findAttendance(ids, query);
   },
   async createAttendance(user: AuthUser, data: CreateAttendanceInput) {
     const subject = await assertTeacherOwnsSubject(user, data.subjectId);
     const enrollment = await Enrollment.exists({ studentId: data.studentId, courseId: subject.courseId, status: EnrollmentStatus.ACTIVE });
-    if (!enrollment) throw new ApiError(404, 'Resource not found');
+    if (!enrollment) throw new ScopeDeniedError();
     return attendanceService.createAttendance(data);
   },
   async updateAttendance(user: AuthUser, id: string, data: UpdateAttendanceInput) {
     const ids = await getTeacherSubjectIds(user);
     const attendance = await teacherPortalRepository.updateAttendance(id, ids, data);
-    if (!attendance) throw new ApiError(404, 'Resource not found');
+    if (!attendance) throw new ScopeDeniedError();
     return attendance;
   },
   async getExams(user: AuthUser, query: ExamQueryInput) {
     let ids = await getTeacherSubjectIds(user);
     if (query.subjectId) {
       ids = ids.filter(id => id.toString() === query.subjectId!.toLowerCase());
-      if (!ids.length) throw new ApiError(404, 'Resource not found');
+      if (!ids.length) throw new ScopeDeniedError();
     }
     return teacherPortalRepository.findExams(ids, query);
   },
@@ -81,7 +82,7 @@ export const teacherPortalService = {
   async updateExam(user: AuthUser, id: string, data: UpdateExamInput) {
     const ids = await getTeacherSubjectIds(user);
     const existing = await teacherPortalRepository.findExam(id, ids);
-    if (!existing) throw new ApiError(404, 'Resource not found');
+    if (!existing) throw new ScopeDeniedError();
     const total = data.totalMarks ?? existing.totalMarks;
     const passing = data.passingMarks ?? existing.passingMarks;
     if (!Number.isSafeInteger(total) || !Number.isSafeInteger(passing) || total < 1 || passing < 1 || passing > total) {
@@ -100,7 +101,7 @@ export const teacherPortalService = {
     let ids = await teacherPortalRepository.findExamIds(await getTeacherSubjectIds(user));
     if (query.examId) {
       ids = ids.filter(id => id.toString() === query.examId!.toLowerCase());
-      if (!ids.length) throw new ApiError(404, 'Resource not found');
+      if (!ids.length) throw new ScopeDeniedError();
     }
     return teacherPortalRepository.findResults(ids, query);
   },
@@ -108,13 +109,13 @@ export const teacherPortalService = {
     const exam = await assertTeacherOwnsExam(user, data.examId);
     const subject = await assertTeacherOwnsSubject(user, exam.subjectId.toString());
     const enrollment = await Enrollment.exists({ studentId: data.studentId, courseId: subject.courseId, status: { $in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } });
-    if (!enrollment) throw new ApiError(404, 'Resource not found');
+    if (!enrollment) throw new ScopeDeniedError();
     return resultService.createResult(data);
   },
   async updateResult(user: AuthUser, id: string, data: UpdateResultInput) {
     const ids = await teacherPortalRepository.findExamIds(await getTeacherSubjectIds(user));
     const existing = await teacherPortalRepository.findResult(id, ids);
-    if (!existing) throw new ApiError(404, 'Resource not found');
+    if (!existing) throw new ScopeDeniedError();
     const exam = await assertTeacherOwnsExam(user, existing.examId.toString());
     const changes = data.obtainedMarks === undefined ? data : (() => {
       const calculated = calculateResult(data.obtainedMarks, exam.totalMarks, exam.passingMarks);

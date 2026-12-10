@@ -1,3 +1,4 @@
+import { auditRejection } from '../utils/security-audit.js';
 import type {
   Request,
   Response,
@@ -31,6 +32,7 @@ export const authenticate = async (
   const match = authorization?.match(/^Bearer\s+(\S+)$/i);
 
   if (!match?.[1]) {
+    auditRejection(req, { action: 'UNAUTHORIZED_ACCESS', resourceType: 'AUTH', severity: 'WARNING', reasonCode: 'MISSING_TOKEN' });
     throw new ApiError(401, 'Access token is required');
   }
 
@@ -42,6 +44,7 @@ export const authenticate = async (
   try {
     payload = verifyAccessToken(token);
   } catch {
+    auditRejection(req, { action: 'INVALID_ACCESS_TOKEN', resourceType: 'AUTH', severity: 'WARNING', reasonCode: 'INVALID_TOKEN' });
     throw new ApiError(401, 'Invalid or expired access token');
   }
 
@@ -52,15 +55,18 @@ export const authenticate = async (
     .exec();
 
   if (!user) {
+    auditRejection(req, { action: 'UNAUTHORIZED_ACCESS', resourceType: 'AUTH', severity: 'WARNING', reasonCode: 'INVALID_TOKEN' });
     throw new ApiError(401, 'User no longer exists');
   }
 
   // 4. Check account status
   if (!user.isActive) {
+    auditRejection(req, { action: 'UNAUTHORIZED_ACCESS', resourceType: 'AUTH', severity: 'WARNING', reasonCode: 'INACTIVE_ACCOUNT' });
     throw new ApiError(403, 'Account is inactive');
   }
 
   if (payload.tokenVersion !== user.tokenVersion) {
+    auditRejection(req, { action: 'UNAUTHORIZED_ACCESS', resourceType: 'AUTH', severity: 'WARNING', reasonCode: 'SESSION_INVALIDATED' });
     throw new ApiError(401, 'Session has been invalidated');
   }
 

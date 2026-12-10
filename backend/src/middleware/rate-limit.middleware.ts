@@ -1,3 +1,4 @@
+import { auditRejection } from '../utils/security-audit.js';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import type { Request } from 'express';
 import { env } from '../config/env.js';
@@ -17,7 +18,8 @@ function createLimiter(identifier: string, limit: number, windowMs: number,
       if (perUser && req.user) return `user:${req.user.id}`;
       return `ip:${ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? 'unknown')}`;
     },
-    handler: (_req, res, next) => {
+    handler: (req, res, next) => {
+      auditRejection(req, { action: 'RATE_LIMIT_EXCEEDED', resourceType: 'API', severity: 'WARNING', reasonCode: 'RATE_LIMIT' });
       res.setHeader('Cache-Control', 'no-store');
       next(new ApiError(429, message));
     },

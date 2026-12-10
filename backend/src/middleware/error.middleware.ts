@@ -1,3 +1,4 @@
+import { auditRejection, ScopeDeniedError } from '../utils/security-audit.js';
 import type { ErrorRequestHandler } from 'express';
 import mongoose from 'mongoose';
 import { ZodError } from 'zod';
@@ -10,6 +11,9 @@ export const errorMiddleware: ErrorRequestHandler = (
   res,
   next
 ) => {
+  if (error instanceof ScopeDeniedError) {
+    auditRejection(req, { action: error.confirmed ? 'OWNERSHIP_VIOLATION' : 'SCOPE_ACCESS_REJECTED', resourceType: 'API', severity: error.confirmed ? 'HIGH' : 'WARNING', reasonCode: error.confirmed ? 'OWNERSHIP_DENIED' : 'SCOPE_NOT_FOUND' });
+  }
   if (res.headersSent) {
     next(error);
     return;

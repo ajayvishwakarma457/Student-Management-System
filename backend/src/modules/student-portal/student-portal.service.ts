@@ -1,3 +1,4 @@
+import { ScopeDeniedError } from '../../utils/security-audit.js';
 import type { StudentResultQuery, StudentReportCardQuery } from './student-portal.types.js';
 import type { StudentExamQuery, StudentUpcomingExamQuery } from './student-portal.types.js';
 import type { StudentAttendanceQuery, StudentAttendanceSummaryQuery } from './student-portal.types.js';
@@ -41,7 +42,7 @@ export const studentPortalService = {
     let ids = await studentPortalRepository.findEligibleCourseIds(student._id);
     if (query.courseId) {
       ids = ids.filter(id => id.toString() === query.courseId?.toLowerCase());
-      if (!ids.length) throw new ApiError(404, 'Resource not found');
+      if (!ids.length) throw new ScopeDeniedError();
     }
     return studentPortalRepository.findSubjects(ids, query);
   },

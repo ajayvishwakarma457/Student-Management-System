@@ -11,7 +11,7 @@ export const auditEventSchema = z.object({
   outcome: z.enum(AuditOutcome),
   severity: z.enum(AuditSeverity),
   requestId: z.string().uuid().nullable().default(null),
-  reasonCode: z.enum(['INVALID_CREDENTIALS','INACTIVE_ACCOUNT','INVALID_TOKEN','TOKEN_REUSE','MISSING_TOKEN','ROLE_DENIED','OWNERSHIP_DENIED','RATE_LIMIT','SESSION_INVALIDATED','NO_CHANGE']).optional(),
+  reasonCode: z.enum(['INVALID_CREDENTIALS','INACTIVE_ACCOUNT','INVALID_TOKEN','TOKEN_REUSE','MISSING_TOKEN','ROLE_DENIED','OWNERSHIP_DENIED','SCOPE_NOT_FOUND','RATE_LIMIT','SESSION_INVALIDATED','NO_CHANGE']).optional(),
   metadata: z.object({ previousStatus: z.boolean().optional(), newStatus: z.boolean().optional() }).strict().optional(),
 }).strict().refine(v => (v.actorId === null) === (v.actorRole === null), 'Actor identity and role must be provided together');
 export type AuditEventInput = z.input<typeof auditEventSchema>;

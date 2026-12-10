@@ -1,3 +1,4 @@
+import { ScopeDeniedError } from './security-audit.js';
 import { Types } from 'mongoose';
 import { UserRole } from '../constants/roles.js';
 import type { AuthUser } from '../modules/auth/auth.types.js';
@@ -20,7 +21,7 @@ function objectId(value: string): Types.ObjectId {
 }
 
 function notFound(): never {
-  throw new ApiError(404, 'Resource not found');
+  throw new ScopeDeniedError();
 }
 
 export async function getTeacherByUserId(user: AuthUser) {
@@ -90,6 +91,6 @@ export async function assertStudentEnrolledInCourse(user: AuthUser, courseId: st
 // Pass only a studentId obtained from a trusted database record, never request input.
 export async function assertStudentOwnsRecord(user: AuthUser, recordStudentId: string | Types.ObjectId) {
   const student = await getStudentByUserId(user);
-  if (student._id.toString() !== objectId(recordStudentId.toString()).toString()) notFound();
+  if (student._id.toString() !== objectId(recordStudentId.toString()).toString()) throw new ScopeDeniedError(true);
   return student;
 }

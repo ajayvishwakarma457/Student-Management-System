@@ -1,3 +1,4 @@
+import { auditRejection } from '../utils/security-audit.js';
 import type {
   Request,
   Response,
@@ -15,11 +16,13 @@ export const authorize = (...allowedRoles: UserRole[]) => {
   ): void => {
     // 1. Check whether user is authenticated
     if (!req.user) {
+      auditRejection(req, { action: 'UNAUTHORIZED_ACCESS', resourceType: 'API', severity: 'WARNING', reasonCode: 'MISSING_TOKEN' });
       throw new ApiError(401, 'Authentication required');
     }
 
     // 2. Check whether user has permission
     if (!allowedRoles.includes(req.user.role)) {
+      auditRejection(req, { action: 'FORBIDDEN_ACCESS', resourceType: 'API', severity: 'WARNING', reasonCode: 'ROLE_DENIED' });
       throw new ApiError(
         403,
         'You do not have permission to access this resource'
