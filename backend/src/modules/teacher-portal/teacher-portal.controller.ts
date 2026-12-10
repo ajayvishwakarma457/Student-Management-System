@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error.js';
 import { teacherPortalService } from './teacher-portal.service.js';
-import { teacherCourseQuerySchema, teacherSubjectQuerySchema } from './teacher-portal.validation.js';
+import { teacherCourseQuerySchema, teacherSubjectQuerySchema, teacherStudentQuerySchema, teacherEnrollmentQuerySchema } from './teacher-portal.validation.js';
 
 function actor(req: Request) {
   if (!req.user) throw new ApiError(401, 'Authentication required');
@@ -22,5 +22,13 @@ export const teacherPortalController = {
   async getSubjects(req: Request, res: Response) {
     const query = teacherSubjectQuerySchema.parse(req.query);
     send(res, await teacherPortalService.getSubjects(actor(req), query));
+  },
+  async getStudents(req: Request, res: Response) {
+    const query = teacherStudentQuerySchema.parse(req.query);
+    send(res, await teacherPortalService.getStudents(actor(req), query));
+  },
+  async getEnrollments(req: Request, res: Response) {
+    const query = teacherEnrollmentQuerySchema.parse(req.query);
+    send(res, await teacherPortalService.getEnrollments(actor(req), query));
   },
 };

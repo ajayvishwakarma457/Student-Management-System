@@ -5,12 +5,14 @@ import { authorize } from '../middleware/authorize.middleware.js';
 import { UserRole } from '../constants/roles.js';
 import { ApiError } from '../utils/api-error.js';
 
+import { teacherPortalController } from '../modules/teacher-portal/teacher-portal.controller.js';
+
 const router = Router();
 
 router.use(authenticate);
 router.use(authorize(UserRole.TEACHER));
 
-// Role-specific identity endpoint; no academic records are exposed yet.
+// Role-specific identity endpoint.
 router.get('/me', (req, res) => {
   if (!req.user) {
     throw new ApiError(401, 'Authentication required');
@@ -23,6 +25,12 @@ router.get('/me', (req, res) => {
     data: req.user,
   });
 });
+
+router.get('/profile', teacherPortalController.getProfile);
+router.get('/courses', teacherPortalController.getCourses);
+router.get('/subjects', teacherPortalController.getSubjects);
+router.get('/students', teacherPortalController.getStudents);
+router.get('/enrollments', teacherPortalController.getEnrollments);
 
 // Register future ownership-protected routes above this fallback.
 router.use((_req, _res, next) => {
