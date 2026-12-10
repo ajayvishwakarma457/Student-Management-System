@@ -133,48 +133,63 @@ export const userService = {
   },
 
   // Activate or deactivate account
-  async updateUserStatus(
-    id: string,
-    data: UpdateUserStatusInput
-  ) {
-    const existingUser =
-      await userRepository.findById(id);
+// Activate or deactivate account
+async updateUserStatus(
+  id: string,
+  data: UpdateUserStatusInput
+) {
+  const existingUser =
+    await userRepository.findById(id);
 
-    if (!existingUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
+  if (!existingUser) {
+    throw new ApiError(
+      404,
+      'User not found'
+    );
+  }
 
-    // Return existing user if status is unchanged
-    if (existingUser.isActive === data.isActive) {
-      return existingUser;
-    }
-
-    // Protect the last active administrator
+  // Return existing user if status is unchanged
+  if (existingUser.isActive === data.isActive) {
+    // Ensure inactive users have no active refresh sessions
     if (!data.isActive) {
-      await ensureAdminCanBeRemoved(
-        existingUser.role,
-        existingUser.isActive
+      await refreshTokenRepository.revokeAllByUserId(
+        existingUser._id
       );
     }
 
-    const updatedUser =
-      await userRepository.updateStatus(
-        id,
-        data.isActive
-      );
+    return existingUser;
+  }
 
-    if (!updatedUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
+  // Protect the last active administrator
+  if (!data.isActive) {
+    await ensureAdminCanBeRemoved(
+      existingUser.role,
+      existingUser.isActive
+    );
+  }
 
-    return updatedUser;
-  },
+  const updatedUser =
+    await userRepository.updateStatus(
+      id,
+      data.isActive
+    );
+
+  if (!updatedUser) {
+    throw new ApiError(
+      404,
+      'User not found'
+    );
+  }
+
+  // Revoke all sessions when account is deactivated
+  if (!data.isActive) {
+    await refreshTokenRepository.revokeAllByUserId(
+      updatedUser._id
+    );
+  }
+
+  return updatedUser;
+},
 
   // Reset user password
 // Reset user password
