@@ -9,6 +9,7 @@ import { comparePassword, hashPassword } from '../../utils/password.js';
 
 import {
   generateAccessToken,
+  newSessionDeadline,
   generateRefreshToken,
   verifyRefreshToken,
   hashRefreshToken,
@@ -110,13 +111,15 @@ class AuthService {
     const userId = user._id.toString();
 
     // 4. Generate tokens
+    const sessionExp = newSessionDeadline();
     const accessToken = generateAccessToken(
       userId,
       user.role,
-      user.tokenVersion
+      user.tokenVersion,
+      sessionExp
     );
 
-    const refreshToken = generateRefreshToken(userId, user.tokenVersion);
+    const refreshToken = generateRefreshToken(userId, user.tokenVersion, sessionExp);
 
     // 5. Extract refresh token claims
     const payload = verifyRefreshToken(refreshToken);
@@ -232,10 +235,11 @@ class AuthService {
       const accessToken = generateAccessToken(
         userId,
         user.role,
-        user.tokenVersion
+        user.tokenVersion,
+        payload.sessionExp
       );
 
-      const refreshToken = generateRefreshToken(userId, user.tokenVersion);
+      const refreshToken = generateRefreshToken(userId, user.tokenVersion, payload.sessionExp);
 
       const newPayload = verifyRefreshToken(refreshToken);
 

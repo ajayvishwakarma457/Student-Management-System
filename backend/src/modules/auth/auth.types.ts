@@ -17,6 +17,7 @@ export interface AccessTokenPayload {
   role: UserRole;
   type: 'access';
   tokenVersion: number;
+  sessionExp: number;
 }
 
 export interface RefreshTokenPayload {
@@ -24,6 +25,7 @@ export interface RefreshTokenPayload {
   jti: string;
   type: 'refresh';
   tokenVersion: number;
+  sessionExp: number;
 }
 
 export interface AuthTokens {
