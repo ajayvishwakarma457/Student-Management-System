@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
 import mongoose from 'mongoose';
+import { auditLogService } from '../audit-logs/audit-log.service.js';
+import type { AuditEventInput } from '../audit-logs/audit-log.types.js';
+import { AuditAction } from '../../constants/audit-events.js';
 
 import { User } from '../users/user.model.js';
 import { userRepository } from '../users/user.repository.js';
@@ -31,7 +34,7 @@ import type {
 } from './auth.types.js';
 
 class AuthService {
-  async logoutAll(userId: string, expectedVersion: number): Promise<void> {
+  async logoutAll(userId: string, expectedVersion: number, requestId: string | null = null): Promise<void> {
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
@@ -42,13 +45,14 @@ class AuthService {
           throw new ApiError(401, 'Session has been invalidated');
         }
         await refreshTokenRepository.revokeAllByUserId(updated._id, session);
+        await auditLogService.record({ actorId: userId, actorRole: updated.role, action: AuditAction.LOGOUT_ALL_DEVICES, resourceType: 'USER', resourceId: userId, outcome: 'SUCCESS', severity: 'INFO', requestId }, session);
       });
     } finally {
       await session.endSession();
     }
   }
 
-  async changePassword(userId: string, input: ChangePasswordInput, expectedVersion: number): Promise<void> {
+  async changePassword(userId: string, input: ChangePasswordInput, expectedVersion: number, requestId: string | null = null): Promise<void> {
     const user = await userRepository.findByIdWithPassword(userId);
     if (!user) throw new ApiError(401, 'User no longer exists');
     if (!user.isActive) throw new ApiError(403, 'Account is inactive');
@@ -74,6 +78,7 @@ class AuthService {
           throw new ApiError(409, 'Account changed concurrently. Please log in again.');
         }
         await refreshTokenRepository.revokeAllByUserId(updated._id, session);
+        await auditLogService.record({ actorId: userId, actorRole: updated.role, action: AuditAction.PASSWORD_CHANGED, resourceType: 'USER', resourceId: userId, outcome: 'SUCCESS', severity: 'INFO', requestId }, session);
       });
     } finally {
       await session.endSession();
@@ -81,7 +86,7 @@ class AuthService {
   }
 
 
-  async login(input: LoginInput): Promise<LoginResponse> {
+  async login(input: LoginInput, requestId: string | null = null): Promise<LoginResponse> {
     const email = input.email.trim().toLowerCase();
 
     // 1. Find user
@@ -90,6 +95,7 @@ class AuthService {
       .exec();
 
     if (!user) {
+      await auditLogService.recordBestEffort({ action: AuditAction.LOGIN_FAILED, resourceType: 'AUTH', outcome: 'FAILURE', severity: 'WARNING', reasonCode: 'INVALID_CREDENTIALS', requestId });
       throw new ApiError(401, 'Invalid email or password');
     }
 
@@ -100,11 +106,13 @@ class AuthService {
     );
 
     if (!isPasswordValid) {
+      await auditLogService.recordBestEffort({ action: AuditAction.LOGIN_FAILED, resourceType: 'AUTH', outcome: 'FAILURE', severity: 'WARNING', reasonCode: 'INVALID_CREDENTIALS', requestId });
       throw new ApiError(401, 'Invalid email or password');
     }
 
     // 3. Verify account status
     if (!user.isActive) {
+      await auditLogService.recordBestEffort({ action: AuditAction.LOGIN_FAILED, resourceType: 'AUTH', outcome: 'FAILURE', severity: 'WARNING', reasonCode: 'INACTIVE_ACCOUNT', requestId });
       throw new ApiError(403, 'Account is inactive');
     }
 
@@ -139,6 +147,7 @@ class AuthService {
       expiresAt: new Date(payload.exp * 1000),
     });
 
+    await auditLogService.recordBestEffort({ actorId: userId, actorRole: user.role, action: AuditAction.LOGIN_SUCCESS, resourceType: 'AUTH', outcome: 'SUCCESS', severity: 'INFO', requestId });
     // 9. Return safe user information and tokens
     return {
       user: {
@@ -153,7 +162,19 @@ class AuthService {
   }
 
   
-  async refresh(input: RefreshInput): Promise<RefreshResponse> {
+  async refresh(input: RefreshInput, requestId: string | null = null): Promise<RefreshResponse> {
+    let reuseDetected = false;
+    try {
+      return await this.rotateRefresh(input, requestId, () => { reuseDetected = true; });
+    } catch (error) {
+      if (!reuseDetected && error instanceof ApiError && [401, 403].includes(error.statusCode)) {
+        await auditLogService.recordBestEffort({ action: AuditAction.TOKEN_REFRESH_FAILED, resourceType: 'AUTH', outcome: 'FAILURE', severity: 'WARNING', reasonCode: error.statusCode === 403 ? 'INACTIVE_ACCOUNT' : 'INVALID_TOKEN', requestId });
+      }
+      throw error;
+    }
+  }
+
+  private async rotateRefresh(input: RefreshInput, requestId: string | null, markReuse: () => void): Promise<RefreshResponse> {
   // 1. Verify incoming refresh token
   let payload: ReturnType<typeof verifyRefreshToken>;
 
@@ -272,6 +293,8 @@ class AuthService {
 
       return {
         status: 'SUCCESS' as const,
+        actorId: userId,
+        actorRole: user.role,
         accessToken,
         refreshToken,
       };
@@ -279,12 +302,15 @@ class AuthService {
 
     // 12. Handle reuse AFTER transaction commits
     if (result.status === 'REUSE_DETECTED') {
+      markReuse();
+      await auditLogService.recordBestEffort({ action: AuditAction.TOKEN_REUSE_DETECTED, resourceType: 'SESSION', outcome: 'FAILURE', severity: 'CRITICAL', reasonCode: 'TOKEN_REUSE', requestId });
       throw new ApiError(
         401,
         'Invalid refresh token. Please log in again.'
       );
     }
 
+    await auditLogService.recordBestEffort({ actorId: result.actorId, actorRole: result.actorRole, action: AuditAction.TOKEN_REFRESH_SUCCESS, resourceType: 'SESSION', outcome: 'SUCCESS', severity: 'INFO', requestId });
     // 13. Return new tokens
     return {
       accessToken: result.accessToken,
@@ -295,7 +321,7 @@ class AuthService {
   }
   }
 
-  async logout(input: LogoutInput): Promise<void> {
+  async logout(input: LogoutInput, requestId: string | null = null): Promise<void> {
   // 1. Verify refresh token
   let payload: ReturnType<typeof verifyRefreshToken>;
 
@@ -313,7 +339,7 @@ class AuthService {
   const session = await mongoose.startSession();
 
   try {
-    await session.withTransaction(async () => {
+    const event = await session.withTransaction(async (): Promise<AuditEventInput | undefined> => {
       // 4. Find stored refresh token
       const storedToken =
         await refreshTokenRepository.findByHash(
@@ -338,7 +364,9 @@ class AuthService {
         storedToken.familyId,
         session
       );
+      return { action: AuditAction.LOGOUT_SUCCESS, resourceType: 'USER', outcome: 'SUCCESS', severity: 'INFO', requestId, resourceId: storedToken.userId.toString() };
     });
+    if (event) await auditLogService.recordBestEffort(event);
   } finally {
     await session.endSession();
   }
