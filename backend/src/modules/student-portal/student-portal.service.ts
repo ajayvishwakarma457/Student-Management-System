@@ -1,3 +1,5 @@
+import type { StudentResultQuery, StudentReportCardQuery } from './student-portal.types.js';
+import type { StudentExamQuery, StudentUpcomingExamQuery } from './student-portal.types.js';
 import type { StudentAttendanceQuery, StudentAttendanceSummaryQuery } from './student-portal.types.js';
 import type { StudentCourseQuery, StudentSubjectQuery, StudentEnrollmentQuery } from './student-portal.types.js';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -55,5 +57,24 @@ export const studentPortalService = {
   async getAttendanceSummary(user: AuthUser, query: StudentAttendanceSummaryQuery) {
     const student = await getStudentByUserId(user);
     return studentPortalRepository.findAttendanceSummary(student._id, query);
+  },
+  async getExams(user: AuthUser, query: StudentExamQuery) {
+    const student = await getStudentByUserId(user);
+    return studentPortalRepository.findExams(student._id, query);
+  },
+  async getUpcomingExams(user: AuthUser, query: StudentUpcomingExamQuery) {
+    const student = await getStudentByUserId(user);
+    return studentPortalRepository.findExams(student._id, {
+      ...query, fromDate: new Date(), sortBy: 'examDate', sortOrder: 'asc',
+    });
+  },
+  async getResults(user: AuthUser, query: StudentResultQuery) {
+    const student = await getStudentByUserId(user);
+    return studentPortalRepository.findResults(student._id, query);
+  },
+  async getReportCard(user: AuthUser, query: StudentReportCardQuery) {
+    const student = await getStudentByUserId(user);
+    const reportCard = await studentPortalRepository.findReportCard(student._id, query);
+    return { student: { _id: student._id, studentCode: student.studentCode, firstName: student.firstName, lastName: student.lastName, status: student.status }, reportCard };
   },
 };

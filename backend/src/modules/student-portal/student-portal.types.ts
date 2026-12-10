@@ -18,3 +18,11 @@ export type StudentEnrollmentQuery = z.infer<typeof studentEnrollmentQuerySchema
 import type { studentAttendanceQuerySchema, studentAttendanceSummaryQuerySchema } from './student-portal.validation.js';
 export type StudentAttendanceQuery = z.infer<typeof studentAttendanceQuerySchema>;
 export type StudentAttendanceSummaryQuery = z.infer<typeof studentAttendanceSummaryQuerySchema>;
+
+import type { studentExamQuerySchema, studentUpcomingExamQuerySchema } from './student-portal.validation.js';
+export type StudentExamQuery = z.infer<typeof studentExamQuerySchema>;
+export type StudentUpcomingExamQuery = z.infer<typeof studentUpcomingExamQuerySchema>;
+
+import type { studentResultQuerySchema, studentReportCardQuerySchema } from './student-portal.validation.js';
+export type StudentResultQuery = z.infer<typeof studentResultQuerySchema>;
+export type StudentReportCardQuery = z.infer<typeof studentReportCardQuerySchema>;

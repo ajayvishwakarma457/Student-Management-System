@@ -1,3 +1,5 @@
+import { studentResultQuerySchema, studentReportCardQuerySchema } from './student-portal.validation.js';
+import { studentExamQuerySchema, studentUpcomingExamQuerySchema } from './student-portal.validation.js';
 import { studentAttendanceQuerySchema, studentAttendanceSummaryQuerySchema } from './student-portal.validation.js';
 import { studentCourseQuerySchema, studentSubjectQuerySchema, studentEnrollmentQuerySchema } from './student-portal.validation.js';
 import type { Request, Response } from 'express';
@@ -45,5 +47,17 @@ export const studentPortalController = {
   async getAttendanceSummary(req: Request, res: Response) {
     const query = studentAttendanceSummaryQuerySchema.parse(req.query);
     send(res, await studentPortalService.getAttendanceSummary(actor(req), query));
+  },
+  async getExams(req: Request, res: Response) {
+    send(res, await studentPortalService.getExams(actor(req), studentExamQuerySchema.parse(req.query)));
+  },
+  async getUpcomingExams(req: Request, res: Response) {
+    send(res, await studentPortalService.getUpcomingExams(actor(req), studentUpcomingExamQuerySchema.parse(req.query)));
+  },
+  async getResults(req: Request, res: Response) {
+    send(res, await studentPortalService.getResults(actor(req), studentResultQuerySchema.parse(req.query)));
+  },
+  async getReportCard(req: Request, res: Response) {
+    send(res, await studentPortalService.getReportCard(actor(req), studentReportCardQuerySchema.parse(req.query)));
   },
 };

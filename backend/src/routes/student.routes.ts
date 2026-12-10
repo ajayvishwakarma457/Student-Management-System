@@ -36,6 +36,12 @@ router.get('/enrollments', studentPortalController.getEnrollments);
 router.get('/attendance', studentPortalController.getAttendance);
 router.get('/attendance/summary', studentPortalController.getAttendanceSummary);
 
+router.get('/exams', studentPortalController.getExams);
+router.get('/exams/upcoming', studentPortalController.getUpcomingExams);
+
+router.get('/results', studentPortalController.getResults);
+router.get('/report-card', studentPortalController.getReportCard);
+
 // Register future ownership-protected routes above this fallback.
 router.use((_req, _res, next) => {
   next(new ApiError(404, 'Route not found'));

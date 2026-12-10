@@ -1,3 +1,9 @@
+import { resultRepository } from '../results/result.repository.js';
+import type { StudentResultQuery, StudentReportCardQuery } from './student-portal.types.js';
+import { Exam } from '../exams/exam.model.js';
+import type { IExam } from '../exams/exam.types.js';
+import { ApiError } from '../../utils/api-error.js';
+import type { StudentExamQuery } from './student-portal.types.js';
 import { attendanceRepository } from '../attendance/attendance.repository.js';
 import type { StudentAttendanceQuery, StudentAttendanceSummaryQuery } from './student-portal.types.js';
 import type { FilterQuery } from 'mongoose';
@@ -69,5 +75,49 @@ export const studentPortalRepository = {
   },
   async findAttendanceSummary(studentId: Types.ObjectId, query: StudentAttendanceSummaryQuery) {
     return attendanceRepository.getStudentSummary(studentId.toString(), query);
+  },
+  async findExams(studentId: Types.ObjectId, query: StudentExamQuery) {
+    const enrollments = await Enrollment.find({ studentId, status: EnrollmentStatus.ACTIVE })
+      .select('courseId enrollmentDate').lean().exec();
+    const subjects = await Subject.find({ courseId: { $in: enrollments.map(e => e.courseId) } })
+      .select('_id courseId').lean().exec();
+    const eligible = query.subjectId
+      ? subjects.filter(s => s._id.toString() === query.subjectId?.toLowerCase())
+      : subjects;
+    if (query.subjectId && !eligible.length) throw new ApiError(404, 'Resource not found');
+    const { page, limit, sortBy, sortOrder } = query;
+    if (!eligible.length) return { exams: [], pagination: pagination(page, limit, 0) };
+    const dates = new Map(enrollments.map(e => [e.courseId.toString(), e.enrollmentDate]));
+    const scopes: FilterQuery<IExam>[] = [];
+    for (const subject of eligible) {
+      const enrolledAt = dates.get(subject.courseId.toString());
+      if (!enrolledAt) continue;
+      // Compare institutional calendar days (Asia/Kolkata, UTC+05:30).
+      const offset = 330 * 60 * 1000;
+      const dayStart = new Date(Math.floor((enrolledAt.getTime() + offset) / 86400000) * 86400000 - offset);
+      const lower = query.fromDate && query.fromDate > dayStart ? query.fromDate : dayStart;
+      scopes.push({ subjectId: subject._id, examDate: { $gte: lower, ...(query.toDate ? { $lte: query.toDate } : {}) } });
+    }
+    if (!scopes.length) return { exams: [], pagination: pagination(page, limit, 0) };
+    const filter: FilterQuery<IExam> = { $or: scopes };
+    if (query.search) filter.name = new RegExp(escapeRegex(query.search), 'i');
+    const direction: 1 | -1 = sortOrder === 'asc' ? 1 : -1;
+    const [exams, total] = await Promise.all([
+      Exam.find(filter).select('_id subjectId name examDate totalMarks passingMarks createdAt updatedAt')
+        .sort({ [sortBy]: direction, _id: direction }).skip((page - 1) * limit).limit(limit).lean().exec(),
+      Exam.countDocuments(filter).exec(),
+    ]);
+    return { exams, pagination: pagination(page, limit, total) };
+  },
+  async findResults(studentId: Types.ObjectId, query: StudentResultQuery) {
+    return resultRepository.findByStudentId(studentId.toString(), query);
+  },
+  async findReportCard(studentId: Types.ObjectId, query: StudentReportCardQuery) {
+    const report = await resultRepository.getStudentReportCard(studentId.toString(), query);
+    const totalSubjects = new Set(report.results.map(row => String(row.subject._id))).size;
+    return {
+      ...report,
+      summary: { ...report.summary, totalSubjects, totalExams: report.results.length },
+    };
   },
 };

@@ -19,3 +19,11 @@ export const studentAttendanceQuerySchema = z.strictObject(attendanceFields).ref
   { message: 'fromDate cannot be greater than toDate', path: ['toDate'] }
 );
 export const studentAttendanceSummaryQuerySchema = attendanceSummaryQuerySchema;
+
+import { examQuerySchema, upcomingExamQuerySchema } from '../exams/exam.validation.js';
+export const studentExamQuerySchema = examQuerySchema;
+export const studentUpcomingExamQuerySchema = upcomingExamQuerySchema.extend({ search: examQuerySchema.shape.search });
+
+import { resultQuerySchema, reportCardQuerySchema } from '../results/result.validation.js';
+export const studentResultQuerySchema = resultQuerySchema.omit({ studentId: true });
+export const studentReportCardQuerySchema = reportCardQuerySchema;
