@@ -1,4 +1,6 @@
-import type { RequestHandler } from 'express';
+import { ApiError } from '../../utils/api-error.js';
+import type { ProfileAuditContext } from './student-profile.service.js';
+import type { Request, RequestHandler } from 'express';
 
 import { studentProfileService } from './student-profile.service.js';
 
@@ -10,6 +12,12 @@ import type {
   StudentProfileQueryInput,
 } from './student-profile.validation.js';
 
+function auditContext(req: Request): ProfileAuditContext {
+  if (!req.user) throw new ApiError(401, 'Authentication required');
+  const requestId = typeof req.id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(req.id) ? req.id : null;
+  return { actor: req.user, requestId };
+}
+
 export const studentProfileController = {
   // Create student profile
   createProfile: (async (req, res) => {
@@ -17,7 +25,7 @@ export const studentProfileController = {
       .body as CreateStudentProfileInput;
 
     const profile =
-      await studentProfileService.createProfile(data);
+      await studentProfileService.createProfile(data, auditContext(req));
 
     req.log.info(
       {
@@ -100,7 +108,7 @@ export const studentProfileController = {
     const profile =
       await studentProfileService.updateProfile(
         id,
-        data
+        data, auditContext(req)
       );
 
     req.log.info(
@@ -122,7 +130,7 @@ export const studentProfileController = {
     const { id } = res.locals.validated
       .params as { id: string };
 
-    await studentProfileService.deleteProfile(id);
+    await studentProfileService.deleteProfile(id, auditContext(req));
 
     req.log.info(
       { profileId: id },
