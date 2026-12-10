@@ -17,7 +17,20 @@ const app = express();
 // Global middleware
 app.use(httpLogger);
 
-app.use(helmet());
+// HTTP security headers: retain Helmet defaults, except HTTPS-only
+// browser policies during local development and testing.
+const isProduction = env.NODE_ENV === 'production';
+
+app.use(
+  helmet({
+    strictTransportSecurity: isProduction ? undefined : false,
+    contentSecurityPolicy: {
+      directives: {
+        'upgrade-insecure-requests': isProduction ? [] : null,
+      },
+    },
+  })
+);
 
 app.use(
   cors({
