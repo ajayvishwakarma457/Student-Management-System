@@ -1,5 +1,7 @@
 // import bcrypt from 'bcrypt';
 
+import { refreshTokenRepository } from '../auth/refresh-token.repository.js';
+
 import { hashPassword } from '../../utils/password.js';
 
 import { userRepository } from './user.repository.js';
@@ -175,35 +177,44 @@ export const userService = {
   },
 
   // Reset user password
-  async resetUserPassword(
-    id: string,
-    data: ResetUserPasswordInput
-  ): Promise<void> {
-    const existingUser =
-      await userRepository.findById(id);
+// Reset user password
+async resetUserPassword(
+  id: string,
+  data: ResetUserPasswordInput
+): Promise<void> {
+  const existingUser =
+    await userRepository.findById(id);
 
-    if (!existingUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
+  if (!existingUser) {
+    throw new ApiError(
+      404,
+      'User not found'
+    );
+  }
 
-    const hashedPassword = await hashPassword(data.password);
+  // Hash the new password
+  const hashedPassword =
+    await hashPassword(data.password);
 
-    const updatedUser =
-      await userRepository.updatePassword(
-        id,
-        hashedPassword
-      );
+  // Update the password
+  const updatedUser =
+    await userRepository.updatePassword(
+      id,
+      hashedPassword
+    );
 
-    if (!updatedUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
-  },
+  if (!updatedUser) {
+    throw new ApiError(
+      404,
+      'User not found'
+    );
+  }
+
+  // Revoke all existing refresh token sessions
+  await refreshTokenRepository.revokeAllByUserId(
+  updatedUser._id
+);
+},
 
   // Delete user
   async deleteUser(id: string): Promise<void> {
