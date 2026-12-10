@@ -14,3 +14,7 @@ import type { studentCourseQuerySchema, studentSubjectQuerySchema, studentEnroll
 export type StudentCourseQuery = z.infer<typeof studentCourseQuerySchema>;
 export type StudentSubjectQuery = z.infer<typeof studentSubjectQuerySchema>;
 export type StudentEnrollmentQuery = z.infer<typeof studentEnrollmentQuerySchema>;
+
+import type { studentAttendanceQuerySchema, studentAttendanceSummaryQuerySchema } from './student-portal.validation.js';
+export type StudentAttendanceQuery = z.infer<typeof studentAttendanceQuerySchema>;
+export type StudentAttendanceSummaryQuery = z.infer<typeof studentAttendanceSummaryQuerySchema>;

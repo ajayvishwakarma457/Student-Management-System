@@ -1,3 +1,5 @@
+import { attendanceRepository } from '../attendance/attendance.repository.js';
+import type { StudentAttendanceQuery, StudentAttendanceSummaryQuery } from './student-portal.types.js';
 import type { FilterQuery } from 'mongoose';
 import { Course } from '../courses/course.model.js';
 import { Subject } from '../subjects/subject.model.js';
@@ -62,4 +64,10 @@ export const studentPortalRepository = {
     return { enrollments, pagination: pagination(page, limit, total) };
   },
 
+  async findAttendance(studentId: Types.ObjectId, query: StudentAttendanceQuery) {
+    return attendanceRepository.findByStudentId(studentId.toString(), query);
+  },
+  async findAttendanceSummary(studentId: Types.ObjectId, query: StudentAttendanceSummaryQuery) {
+    return attendanceRepository.getStudentSummary(studentId.toString(), query);
+  },
 };

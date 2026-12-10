@@ -1,3 +1,4 @@
+import type { StudentAttendanceQuery, StudentAttendanceSummaryQuery } from './student-portal.types.js';
 import type { StudentCourseQuery, StudentSubjectQuery, StudentEnrollmentQuery } from './student-portal.types.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { getStudentByUserId } from '../../utils/resource-ownership.js';
@@ -47,4 +48,12 @@ export const studentPortalService = {
     return studentPortalRepository.findEnrollments(student._id, query);
   },
 
+  async getAttendance(user: AuthUser, query: StudentAttendanceQuery) {
+    const student = await getStudentByUserId(user);
+    return studentPortalRepository.findAttendance(student._id, query);
+  },
+  async getAttendanceSummary(user: AuthUser, query: StudentAttendanceSummaryQuery) {
+    const student = await getStudentByUserId(user);
+    return studentPortalRepository.findAttendanceSummary(student._id, query);
+  },
 };

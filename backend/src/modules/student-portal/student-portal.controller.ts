@@ -1,3 +1,4 @@
+import { studentAttendanceQuerySchema, studentAttendanceSummaryQuerySchema } from './student-portal.validation.js';
 import { studentCourseQuerySchema, studentSubjectQuerySchema, studentEnrollmentQuerySchema } from './student-portal.validation.js';
 import type { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error.js';
@@ -37,4 +38,12 @@ export const studentPortalController = {
     send(res, await studentPortalService.getEnrollments(actor(req), query));
   },
 
+  async getAttendance(req: Request, res: Response) {
+    const query = studentAttendanceQuerySchema.parse(req.query);
+    send(res, await studentPortalService.getAttendance(actor(req), query));
+  },
+  async getAttendanceSummary(req: Request, res: Response) {
+    const query = studentAttendanceSummaryQuerySchema.parse(req.query);
+    send(res, await studentPortalService.getAttendanceSummary(actor(req), query));
+  },
 };
