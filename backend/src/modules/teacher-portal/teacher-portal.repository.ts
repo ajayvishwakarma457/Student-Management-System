@@ -1,3 +1,5 @@
+import { Attendance } from '../attendance/attendance.model.js';
+import type { AttendanceQueryInput, UpdateAttendanceInput } from '../attendance/attendance.validation.js';
 import type { Types } from 'mongoose';
 import { courseRepository } from '../courses/course.repository.js';
 import { Subject } from '../subjects/subject.model.js';
@@ -64,5 +66,23 @@ export const teacherPortalRepository = {
       Enrollment.countDocuments(filter).exec(),
     ]);
     return { enrollments, pagination: pagination(page, limit, total) };
+  },
+  async findAttendance(subjectIds: Types.ObjectId[], query: AttendanceQueryInput) {
+    const { page, limit, studentId, status, fromDate, toDate, sortBy, sortOrder } = query;
+    const filter = {
+      subjectId: { $in: subjectIds },
+      ...(studentId ? { studentId } : {}),
+      ...(status ? { status } : {}),
+      ...(fromDate || toDate ? { date: { ...(fromDate ? { $gte: fromDate } : {}), ...(toDate ? { $lte: toDate } : {}) } } : {}),
+    };
+    const direction: 1 | -1 = sortOrder === 'asc' ? 1 : -1;
+    const [attendance, total] = await Promise.all([
+      Attendance.find(filter).sort({ [sortBy]: direction, _id: direction }).skip((page - 1) * limit).limit(limit).lean().exec(),
+      Attendance.countDocuments(filter).exec(),
+    ]);
+    return { attendance, pagination: pagination(page, limit, total) };
+  },
+  updateAttendance(id: string, subjectIds: Types.ObjectId[], data: UpdateAttendanceInput) {
+    return Attendance.findOneAndUpdate({ _id: id, subjectId: { $in: subjectIds } }, { $set: data }, { new: true, runValidators: true }).lean().exec();
   },
 };

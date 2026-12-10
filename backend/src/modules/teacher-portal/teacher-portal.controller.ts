@@ -1,3 +1,4 @@
+import { attendanceQuerySchema, createAttendanceSchema, updateAttendanceSchema, attendanceIdSchema } from '../attendance/attendance.validation.js';
 import type { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error.js';
 import { teacherPortalService } from './teacher-portal.service.js';
@@ -30,5 +31,17 @@ export const teacherPortalController = {
   async getEnrollments(req: Request, res: Response) {
     const query = teacherEnrollmentQuerySchema.parse(req.query);
     send(res, await teacherPortalService.getEnrollments(actor(req), query));
+  },
+  async getAttendance(req: Request, res: Response) {
+    send(res, await teacherPortalService.getAttendance(actor(req), attendanceQuerySchema.parse(req.query)));
+  },
+  async createAttendance(req: Request, res: Response) {
+    const data = await teacherPortalService.createAttendance(actor(req), createAttendanceSchema.parse(req.body));
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({ success: true, message: 'Attendance created successfully', data });
+  },
+  async updateAttendance(req: Request, res: Response) {
+    const { id } = attendanceIdSchema.parse(req.params);
+    send(res, await teacherPortalService.updateAttendance(actor(req), id, updateAttendanceSchema.parse(req.body)));
   },
 };
