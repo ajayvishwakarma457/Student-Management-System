@@ -1,5 +1,3 @@
-// import bcrypt from 'bcrypt';
-
 import { refreshTokenRepository } from '../auth/refresh-token.repository.js';
 
 import { hashPassword } from '../../utils/password.js';
@@ -20,8 +18,6 @@ import type {
   ResetUserPasswordInput,
   UserQueryInput,
 } from './user.validation.js';
-
-// const SALT_ROUNDS = 12;
 
 // Protect the last active administrator
 const ensureAdminCanBeRemoved = async (
@@ -133,163 +129,160 @@ export const userService = {
   },
 
   // Activate or deactivate account
-// Activate or deactivate account
-async updateUserStatus(
-  id: string,
-  data: UpdateUserStatusInput
-) {
-  const existingUser =
-    await userRepository.findById(id);
+  async updateUserStatus(
+    id: string,
+    data: UpdateUserStatusInput
+  ) {
+    const existingUser =
+      await userRepository.findById(id);
 
-  if (!existingUser) {
-    throw new ApiError(
-      404,
-      'User not found'
-    );
-  }
-
-  // Return existing user if status is unchanged
-  if (existingUser.isActive === data.isActive) {
-    // Ensure inactive users have no active refresh sessions
-    if (!data.isActive) {
-      await refreshTokenRepository.revokeAllByUserId(
-        existingUser._id
+    if (!existingUser) {
+      throw new ApiError(
+        404,
+        'User not found'
       );
     }
 
-    return existingUser;
-  }
+    // Return existing user if status is unchanged
+    if (existingUser.isActive === data.isActive) {
+      // Ensure inactive users have no active refresh sessions
+      if (!data.isActive) {
+        await refreshTokenRepository.revokeAllByUserId(
+          existingUser._id
+        );
+      }
 
-  // Protect the last active administrator
-  if (!data.isActive) {
+      return existingUser;
+    }
+
+    // Protect the last active administrator
+    if (!data.isActive) {
+      await ensureAdminCanBeRemoved(
+        existingUser.role,
+        existingUser.isActive
+      );
+    }
+
+    const updatedUser =
+      await userRepository.updateStatus(
+        id,
+        data.isActive
+      );
+
+    if (!updatedUser) {
+      throw new ApiError(
+        404,
+        'User not found'
+      );
+    }
+
+    // Revoke all sessions when account is deactivated
+    if (!data.isActive) {
+      await refreshTokenRepository.revokeAllByUserId(
+        updatedUser._id
+      );
+    }
+
+    return updatedUser;
+  },
+
+  // Reset user password
+  async resetUserPassword(
+    id: string,
+    data: ResetUserPasswordInput
+  ): Promise<void> {
+    const existingUser =
+      await userRepository.findById(id);
+
+    if (!existingUser) {
+      throw new ApiError(
+        404,
+        'User not found'
+      );
+    }
+
+    // Hash the new password
+    const hashedPassword =
+      await hashPassword(data.password);
+
+    // Update the password
+    const updatedUser =
+      await userRepository.updatePassword(
+        id,
+        hashedPassword
+      );
+
+    if (!updatedUser) {
+      throw new ApiError(
+        404,
+        'User not found'
+      );
+    }
+
+    // Revoke all existing refresh token sessions
+    await refreshTokenRepository.revokeAllByUserId(
+      updatedUser._id
+    );
+  },
+
+  // Delete user
+  async deleteUser(id: string): Promise<void> {
+    const existingUser =
+      await userRepository.findById(id);
+
+    if (!existingUser) {
+      throw new ApiError(
+        404,
+        'User not found'
+      );
+    }
+
+    // Protect the last active administrator
     await ensureAdminCanBeRemoved(
       existingUser.role,
       existingUser.isActive
     );
-  }
 
-  const updatedUser =
-    await userRepository.updateStatus(
-      id,
-      data.isActive
-    );
+    // Check database relationships
+    const [linkedStudent, linkedTeacher] =
+      await Promise.all([
+        Student.exists({
+          userId: id,
+        }),
 
-  if (!updatedUser) {
-    throw new ApiError(
-      404,
-      'User not found'
-    );
-  }
+        Teacher.exists({
+          userId: id,
+        }),
+      ]);
 
-  // Revoke all sessions when account is deactivated
-  if (!data.isActive) {
+    if (linkedStudent) {
+      throw new ApiError(
+        409,
+        'Cannot delete user linked to a student'
+      );
+    }
+
+    if (linkedTeacher) {
+      throw new ApiError(
+        409,
+        'Cannot delete user linked to a teacher'
+      );
+    }
+
+    // Delete user
+    const deletedUser =
+      await userRepository.deleteById(id);
+
+    if (!deletedUser) {
+      throw new ApiError(
+        404,
+        'User not found'
+      );
+    }
+
+    // Revoke all existing refresh token sessions
     await refreshTokenRepository.revokeAllByUserId(
-      updatedUser._id
+      deletedUser._id
     );
-  }
-
-  return updatedUser;
-},
-
-  // Reset user password
-// Reset user password
-async resetUserPassword(
-  id: string,
-  data: ResetUserPasswordInput
-): Promise<void> {
-  const existingUser =
-    await userRepository.findById(id);
-
-  if (!existingUser) {
-    throw new ApiError(
-      404,
-      'User not found'
-    );
-  }
-
-  // Hash the new password
-  const hashedPassword =
-    await hashPassword(data.password);
-
-  // Update the password
-  const updatedUser =
-    await userRepository.updatePassword(
-      id,
-      hashedPassword
-    );
-
-  if (!updatedUser) {
-    throw new ApiError(
-      404,
-      'User not found'
-    );
-  }
-
-  // Revoke all existing refresh token sessions
-  await refreshTokenRepository.revokeAllByUserId(
-  updatedUser._id
-);
-},
-
-  // Delete user
-  // Delete user
-async deleteUser(id: string): Promise<void> {
-  const existingUser =
-    await userRepository.findById(id);
-
-  if (!existingUser) {
-    throw new ApiError(
-      404,
-      'User not found'
-    );
-  }
-
-  // Protect the last active administrator
-  await ensureAdminCanBeRemoved(
-    existingUser.role,
-    existingUser.isActive
-  );
-
-  // Check database relationships
-  const [linkedStudent, linkedTeacher] =
-    await Promise.all([
-      Student.exists({
-        userId: id,
-      }),
-
-      Teacher.exists({
-        userId: id,
-      }),
-    ]);
-
-  if (linkedStudent) {
-    throw new ApiError(
-      409,
-      'Cannot delete user linked to a student'
-    );
-  }
-
-  if (linkedTeacher) {
-    throw new ApiError(
-      409,
-      'Cannot delete user linked to a teacher'
-    );
-  }
-
-  // Delete user
-  const deletedUser =
-    await userRepository.deleteById(id);
-
-  if (!deletedUser) {
-    throw new ApiError(
-      404,
-      'User not found'
-    );
-  }
-
-  // Revoke all existing refresh token sessions
-  await refreshTokenRepository.revokeAllByUserId(
-    deletedUser._id
-  );
-},
+  },
 };

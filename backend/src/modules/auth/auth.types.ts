@@ -16,12 +16,14 @@ export interface AccessTokenPayload {
   sub: string;
   role: UserRole;
   type: 'access';
+  tokenVersion: number;
 }
 
 export interface RefreshTokenPayload {
   sub: string;
   jti: string;
   type: 'refresh';
+  tokenVersion: number;
 }
 
 export interface AuthTokens {

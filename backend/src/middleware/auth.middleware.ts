@@ -46,7 +46,7 @@ export const authenticate = async (
 
   // 3. Find authenticated user
   const user = await User.findById(payload.sub)
-    .select('_id name email role isActive')
+    .select('_id name email role isActive +tokenVersion')
     .lean()
     .exec();
 
@@ -57,6 +57,10 @@ export const authenticate = async (
   // 4. Check account status
   if (!user.isActive) {
     throw new ApiError(403, 'Account is inactive');
+  }
+
+  if (payload.tokenVersion !== user.tokenVersion) {
+    throw new ApiError(401, 'Session has been invalidated');
   }
 
   // 5. Attach authenticated user to request

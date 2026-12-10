@@ -18,6 +18,7 @@ const accessTokenSchema = z.object({
   sub: z.string().regex(/^[a-fA-F0-9]{24}$/),
   role: z.enum(UserRole),
   type: z.literal('access'),
+  tokenVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   exp: z.number().int(),
   iat: z.number().int(),
 });
@@ -26,6 +27,7 @@ const refreshTokenSchema = z.object({
   sub: z.string().regex(/^[a-fA-F0-9]{24}$/),
   jti: z.uuid(),
   type: z.literal('refresh'),
+  tokenVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   exp: z.number().int(),
   iat: z.number().int(),
 });
@@ -33,12 +35,14 @@ const refreshTokenSchema = z.object({
 // Generate access token
 export const generateAccessToken = (
   userId: string,
-  role: UserRole
+  role: UserRole,
+  tokenVersion: number
 ): string => {
   const payload: AccessTokenPayload = {
     sub: userId,
     role,
     type: 'access',
+    tokenVersion,
   };
 
   return jwt.sign(payload, env.JWT_SECRET, {
@@ -51,12 +55,14 @@ export const generateAccessToken = (
 
 // Generate refresh token
 export const generateRefreshToken = (
-  userId: string
+  userId: string,
+  tokenVersion: number
 ): string => {
   const payload: RefreshTokenPayload = {
     sub: userId,
     jti: randomUUID(),
     type: 'refresh',
+    tokenVersion,
   };
 
   return jwt.sign(payload, env.JWT_REFRESH_SECRET, {

@@ -34,7 +34,7 @@ class AuthService {
 
     // 1. Find user
     const user = await User.findOne({ email })
-      .select('+password')
+      .select('+password +tokenVersion')
       .exec();
 
     if (!user) {
@@ -61,10 +61,11 @@ class AuthService {
     // 4. Generate tokens
     const accessToken = generateAccessToken(
       userId,
-      user.role
+      user.role,
+      user.tokenVersion
     );
 
-    const refreshToken = generateRefreshToken(userId);
+    const refreshToken = generateRefreshToken(userId, user.tokenVersion);
 
     // 5. Extract refresh token claims
     const payload = verifyRefreshToken(refreshToken);
@@ -158,6 +159,7 @@ class AuthService {
 
       // 8. Find user
       const user = await User.findById(storedToken.userId)
+        .select('+tokenVersion')
         .session(session)
         .exec();
 
@@ -171,13 +173,18 @@ class AuthService {
 
       const userId = user._id.toString();
 
+      if (payload.tokenVersion !== user.tokenVersion) {
+        throw new ApiError(401, 'Session has been invalidated');
+      }
+
       // 9. Generate new tokens
       const accessToken = generateAccessToken(
         userId,
-        user.role
+        user.role,
+        user.tokenVersion
       );
 
-      const refreshToken = generateRefreshToken(userId);
+      const refreshToken = generateRefreshToken(userId, user.tokenVersion);
 
       const newPayload = verifyRefreshToken(refreshToken);
 

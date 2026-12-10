@@ -178,6 +178,7 @@ export const userRepository = {
       id,
       {
         $set: { isActive },
+        ...(!isActive ? { $inc: { tokenVersion: 1 } } : {}),
       },
       {
         new: true,
@@ -200,6 +201,7 @@ export const userRepository = {
         $set: {
           password: hashedPassword,
         },
+        $inc: { tokenVersion: 1 },
       },
       {
         new: true,

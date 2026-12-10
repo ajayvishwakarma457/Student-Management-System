@@ -8,6 +8,7 @@ export interface IUser {
   password: string;
   role: UserRole;
   isActive: boolean;
+  tokenVersion: number;
   createdAt: Date;
   updatedAt: Date;
 }
