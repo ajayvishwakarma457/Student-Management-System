@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { ClientSession, FilterQuery } from 'mongoose';
 
 import { Student } from './student.model.js';
 
@@ -19,8 +19,9 @@ const studentFields = '_id userId studentCode firstName lastName email phone adm
 
 export const studentRepository = {
   // Create student
-  async create(data: CreateStudentInput) {
-    return Student.create(data);
+  async create(data: CreateStudentInput, session?: ClientSession) {
+    const student = new Student(data);
+    return student.save({ session });
   },
 
   // Get all students
@@ -91,38 +92,42 @@ export const studentRepository = {
   },
 
   // Find student by ID
-  async findById(id: string) {
+  async findById(id: string, session?: ClientSession) {
     return Student.findById(id)
+      .session(session ?? null)
       .select(studentFields)
       .lean()
       .exec();
   },
 
   // Find student by email
-  async findByEmail(email: string) {
+  async findByEmail(email: string, session?: ClientSession) {
     return Student.findOne({
       email: email.trim().toLowerCase(),
     })
+      .session(session ?? null)
       .select(studentFields)
       .lean()
       .exec();
   },
 
   // Find student by student code
-  async findByStudentCode(studentCode: string) {
+  async findByStudentCode(studentCode: string, session?: ClientSession) {
     return Student.findOne({
       studentCode: studentCode.trim().toUpperCase(),
     })
+      .session(session ?? null)
       .select(studentFields)
       .lean()
       .exec();
   },
 
   // Find student by linked user ID
-  async findByUserId(userId: string) {
+  async findByUserId(userId: string, session?: ClientSession) {
     return Student.findOne({
       userId,
     })
+      .session(session ?? null)
       .select(studentFields)
       .lean()
       .exec();
@@ -131,7 +136,8 @@ export const studentRepository = {
   // Update student
   async updateById(
     id: string,
-    data: UpdateStudentInput
+    data: UpdateStudentInput,
+    session?: ClientSession
   ) {
     return Student.findByIdAndUpdate(
       id,
@@ -146,6 +152,7 @@ export const studentRepository = {
       {
         new: true,
         runValidators: true,
+        session,
       }
     )
       .select(studentFields)
@@ -154,8 +161,9 @@ export const studentRepository = {
   },
 
   // Delete student
-  async deleteById(id: string) {
+  async deleteById(id: string, session?: ClientSession) {
     return Student.findByIdAndDelete(id)
+      .session(session ?? null)
       .select(studentFields)
       .lean()
       .exec();
@@ -170,3 +178,4 @@ export const studentRepository = {
     return Boolean(student);
   },
 };
+

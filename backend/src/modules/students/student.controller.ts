@@ -1,4 +1,6 @@
-import type { RequestHandler } from 'express';
+import { ApiError } from '../../utils/api-error.js';
+import type { StudentAuditContext } from './student.service.js';
+import type { Request, RequestHandler } from 'express';
 
 import { studentService } from './student.service.js';
 import { ApiResponse } from '../../utils/api-response.js';
@@ -9,6 +11,12 @@ import type {
   StudentQueryInput,
 } from './student.validation.js';
 
+function auditContext(req: Request): StudentAuditContext {
+  if (!req.user) throw new ApiError(401, 'Authentication required');
+  const requestId = typeof req.id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(req.id) ? req.id : null;
+  return { actor: req.user, requestId };
+}
+
 export const studentController = {
   // Create student
   createStudent: (async (req, res) => {
@@ -16,7 +24,7 @@ export const studentController = {
       .body as CreateStudentInput;
 
     const student =
-      await studentService.createStudent(data);
+      await studentService.createStudent(data, auditContext(req));
 
     req.log.info(
       { studentId: student._id },
@@ -75,7 +83,7 @@ export const studentController = {
       .body as UpdateStudentInput;
 
     const student =
-      await studentService.updateStudent(id, data);
+      await studentService.updateStudent(id, data, auditContext(req));
 
     req.log.info(
       { studentId: id },
@@ -96,7 +104,7 @@ export const studentController = {
     const { id } = res.locals.validated
       .params as { id: string };
 
-    await studentService.deleteStudent(id);
+    await studentService.deleteStudent(id, auditContext(req));
 
     req.log.info(
       { studentId: id },
