@@ -1,0 +1,26 @@
+import type { Request, Response } from 'express';
+import { ApiError } from '../../utils/api-error.js';
+import { teacherPortalService } from './teacher-portal.service.js';
+import { teacherCourseQuerySchema, teacherSubjectQuerySchema } from './teacher-portal.validation.js';
+
+function actor(req: Request) {
+  if (!req.user) throw new ApiError(401, 'Authentication required');
+  return req.user;
+}
+function send(res: Response, data: unknown) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).json({ success: true, message: 'Resource retrieved successfully', data });
+}
+export const teacherPortalController = {
+  async getProfile(req: Request, res: Response) {
+    send(res, await teacherPortalService.getProfile(actor(req)));
+  },
+  async getCourses(req: Request, res: Response) {
+    const query = teacherCourseQuerySchema.parse(req.query);
+    send(res, await teacherPortalService.getCourses(actor(req), query));
+  },
+  async getSubjects(req: Request, res: Response) {
+    const query = teacherSubjectQuerySchema.parse(req.query);
+    send(res, await teacherPortalService.getSubjects(actor(req), query));
+  },
+};
