@@ -232,57 +232,64 @@ async resetUserPassword(
 },
 
   // Delete user
-  async deleteUser(id: string): Promise<void> {
-    const existingUser =
-      await userRepository.findById(id);
+  // Delete user
+async deleteUser(id: string): Promise<void> {
+  const existingUser =
+    await userRepository.findById(id);
 
-    if (!existingUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
-
-    // Protect the last active administrator
-    await ensureAdminCanBeRemoved(
-      existingUser.role,
-      existingUser.isActive
+  if (!existingUser) {
+    throw new ApiError(
+      404,
+      'User not found'
     );
+  }
 
-    // Check database relationships
-    const [linkedStudent, linkedTeacher] =
-      await Promise.all([
-        Student.exists({
-          userId: id,
-        }),
+  // Protect the last active administrator
+  await ensureAdminCanBeRemoved(
+    existingUser.role,
+    existingUser.isActive
+  );
 
-        Teacher.exists({
-          userId: id,
-        }),
-      ]);
+  // Check database relationships
+  const [linkedStudent, linkedTeacher] =
+    await Promise.all([
+      Student.exists({
+        userId: id,
+      }),
 
-    if (linkedStudent) {
-      throw new ApiError(
-        409,
-        'Cannot delete user linked to a student'
-      );
-    }
+      Teacher.exists({
+        userId: id,
+      }),
+    ]);
 
-    if (linkedTeacher) {
-      throw new ApiError(
-        409,
-        'Cannot delete user linked to a teacher'
-      );
-    }
+  if (linkedStudent) {
+    throw new ApiError(
+      409,
+      'Cannot delete user linked to a student'
+    );
+  }
 
-    const deletedUser =
-      await userRepository.deleteById(id);
+  if (linkedTeacher) {
+    throw new ApiError(
+      409,
+      'Cannot delete user linked to a teacher'
+    );
+  }
 
-    if (!deletedUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
-  },
+  // Delete user
+  const deletedUser =
+    await userRepository.deleteById(id);
+
+  if (!deletedUser) {
+    throw new ApiError(
+      404,
+      'User not found'
+    );
+  }
+
+  // Revoke all existing refresh token sessions
+  await refreshTokenRepository.revokeAllByUserId(
+    deletedUser._id
+  );
+},
 };
