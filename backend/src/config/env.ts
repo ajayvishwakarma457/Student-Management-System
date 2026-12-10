@@ -33,6 +33,9 @@ const envSchema = z.object({
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
 
+  RATE_LIMIT_GLOBAL_MAX: z.coerce.number().int().min(1).max(100000).default(300),
+  RATE_LIMIT_GLOBAL_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
+
   CORS_ORIGIN: z.url().refine((value) => {
     const url = new URL(value);
     return ['http:', 'https:'].includes(url.protocol) && value === url.origin;

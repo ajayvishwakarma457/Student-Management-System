@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { corsOptions } from './config/cors.js';
 
+import { globalApiLimiter } from './middleware/rate-limit.middleware.js';
 import { httpLogger } from './middleware/http-logger.middleware.js';
 import { notFoundMiddleware } from './middleware/not-found.middleware.js';
 import { errorMiddleware } from './middleware/error.middleware.js';
@@ -34,6 +35,8 @@ app.use(
 );
 
 app.use(cors(corsOptions));
+
+app.use('/api/v1', globalApiLimiter);
 
 app.use(express.json({ limit: '1mb' }));
 

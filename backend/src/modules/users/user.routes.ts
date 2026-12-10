@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import { userController } from './user.controller.js';
 
+import { adminPasswordResetLimiter } from '../../middleware/rate-limit.middleware.js';
 import { validate } from '../../middleware/validate.middleware.js';
 
 import {
@@ -55,6 +56,7 @@ router.patch(
 // Reset user password
 router.patch(
   '/:id/reset-password',
+  adminPasswordResetLimiter,
   validate(userIdSchema, 'params'),
   validate(resetUserPasswordSchema, 'body'),
   userController.resetUserPassword
