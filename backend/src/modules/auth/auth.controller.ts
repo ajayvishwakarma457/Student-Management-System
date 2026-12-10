@@ -7,6 +7,19 @@ import { loginSchema, refreshSchema, logoutSchema } from './auth.validation.js';
 import { ApiError } from '../../utils/api-error.js';
 
 class AuthController {
+  async getMe(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new ApiError(401, 'Authentication required');
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      success: true,
+      message: 'User retrieved successfully',
+      data: req.user,
+    });
+  }
+
   async login(req: Request, res: Response): Promise<void> {
     const result = loginSchema.safeParse(req.body);
 
