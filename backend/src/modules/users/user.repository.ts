@@ -31,8 +31,9 @@ const escapeRegex = (value: string): string => {
 
 export const userRepository = {
   // Create user
-  async create(data: CreateUserData) {
-    const user = await User.create({ name: data.name, email: data.email, password: data.password, role: data.role });
+  async create(data: CreateUserData, session?: ClientSession) {
+    const user = new User({ name: data.name, email: data.email, password: data.password, role: data.role });
+    await user.save({ session });
 
     // Never return the password hash
     return {
@@ -123,10 +124,11 @@ export const userRepository = {
   },
 
   // Get user by email
-  async findByEmail(email: string) {
+  async findByEmail(email: string, session?: ClientSession) {
     return User.findOne({
       email: email.trim().toLowerCase(),
     })
+      .session(session ?? null)
       .select(publicUserFields)
       .lean()
       .exec();
@@ -153,7 +155,8 @@ export const userRepository = {
   // Update user name and email
   async updateById(
     id: string,
-    data: UpdateUserInput
+    data: UpdateUserInput,
+    session?: ClientSession
   ) {
     return User.findByIdAndUpdate(
       id,
@@ -166,6 +169,7 @@ export const userRepository = {
       {
         new: true,
         runValidators: true,
+        session,
       }
     )
       .select(publicUserFields)

@@ -42,24 +42,28 @@ const ensureAdminCanBeRemoved = async (
   }
 };
 
+import { auditLogService } from '../audit-logs/audit-log.service.js';
+import { AuditAction } from '../../constants/audit-events.js';
+import type { AuditEventInput } from '../audit-logs/audit-log.types.js';
+
+export type AdminAuditContext = { actorId: string; actorRole: UserRole; requestId: string | null };
+async function record(ctx: AdminAuditContext, action: AuditEventInput['action'], resourceId: string, session: ClientSession, severity: AuditEventInput['severity'] = 'INFO', metadata?: AuditEventInput['metadata']) {
+  await auditLogService.record({ ...ctx, action, resourceId, resourceType: 'USER', outcome: 'SUCCESS', severity, ...(metadata ? { metadata } : {}) }, session);
+}
+async function transaction<T>(fn: (session: ClientSession) => Promise<T>): Promise<T> {
+  const session = await mongoose.startSession();
+  try { return await session.withTransaction(() => fn(session)); }
+  finally { await session.endSession(); }
+}
 export const userService = {
   // Create user
-  async createUser(data: CreateUserInput) {
-    const existingUser =
-      await userRepository.findByEmail(data.email);
-
-    if (existingUser) {
-      throw new ApiError(
-        409,
-        'User with this email already exists'
-      );
-    }
-
-    const hashedPassword = await hashPassword(data.password);
-
-    return userRepository.create({
-      ...data,
-      password: hashedPassword,
+  async createUser(data: CreateUserInput, ctx: AdminAuditContext) {
+    const password = await hashPassword(data.password);
+    return transaction(async session => {
+      if (await userRepository.findByEmail(data.email, session)) throw new ApiError(409, 'User with this email already exists');
+      const user = await userRepository.create({ ...data, password }, session);
+      await record(ctx, AuditAction.USER_CREATED, user._id.toString(), session);
+      return user;
     });
   },
 
@@ -84,55 +88,27 @@ export const userService = {
   },
 
   // Update user details
-  async updateUser(
-    id: string,
-    data: UpdateUserInput
-  ) {
-    const existingUser =
-      await userRepository.findById(id);
-
-    if (!existingUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
-
-    // Prevent duplicate email
-    if (
-      data.email &&
-      data.email !== existingUser.email
-    ) {
-      const userWithEmail =
-        await userRepository.findByEmail(data.email);
-
-      if (
-        userWithEmail &&
-        userWithEmail._id.toString() !==
-          existingUser._id.toString()
-      ) {
-        throw new ApiError(
-          409,
-          'User with this email already exists'
-        );
+  async updateUser(id: string, data: UpdateUserInput, ctx: AdminAuditContext) {
+    return transaction(async session => {
+      const existing = await userRepository.findById(id, session);
+      if (!existing) throw new ApiError(404, 'User not found');
+      const changedFields: ('name' | 'email')[] = [];
+      if (data.name !== undefined && data.name !== existing.name) changedFields.push('name');
+      if (data.email !== undefined && data.email !== existing.email) changedFields.push('email');
+      if (!changedFields.length) return existing;
+      if (changedFields.includes('email') && data.email) {
+        const duplicate = await userRepository.findByEmail(data.email, session);
+        if (duplicate && duplicate._id.toString() !== id) throw new ApiError(409, 'User with this email already exists');
       }
-    }
-
-    const updatedUser =
-      await userRepository.updateById(id, data);
-
-    if (!updatedUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
-
-    return updatedUser;
+      const user = await userRepository.updateById(id, data, session);
+      if (!user) throw new ApiError(404, 'User not found');
+      await record(ctx, AuditAction.USER_UPDATED, id, session, 'INFO', { changedFields });
+      return user;
+    });
   },
 
   // Activate or deactivate account
-  async updateUserStatus(id: string, data: UpdateUserStatusInput) {
+  async updateUserStatus(id: string, data: UpdateUserStatusInput, ctx: AdminAuditContext) {
     const session = await mongoose.startSession();
     try {
       return await session.withTransaction(async () => {
@@ -156,6 +132,7 @@ export const userService = {
         if (!data.isActive) {
           await refreshTokenRepository.revokeAllByUserId(updatedUser._id, session);
         }
+        await record(ctx, data.isActive ? AuditAction.USER_ACTIVATED : AuditAction.USER_DEACTIVATED, id, session, data.isActive ? 'INFO' : 'HIGH', { previousStatus: existingUser.isActive, newStatus: data.isActive });
         return updatedUser;
       });
     } finally {
@@ -164,7 +141,7 @@ export const userService = {
   },
 
   // Reset user password
-  async resetUserPassword(id: string, data: ResetUserPasswordInput): Promise<void> {
+  async resetUserPassword(id: string, data: ResetUserPasswordInput, ctx: AdminAuditContext): Promise<void> {
     // Hash outside the transaction to keep it short.
     const hashedPassword = await hashPassword(data.password);
     const session = await mongoose.startSession();
@@ -175,6 +152,7 @@ export const userService = {
           throw new ApiError(404, 'User not found');
         }
         await refreshTokenRepository.revokeAllByUserId(updatedUser._id, session);
+        await record(ctx, AuditAction.PASSWORD_RESET, id, session, 'HIGH');
       });
     } finally {
       await session.endSession();
@@ -182,7 +160,7 @@ export const userService = {
   },
 
   // Delete user
-  async deleteUser(id: string): Promise<void> {
+  async deleteUser(id: string, ctx: AdminAuditContext): Promise<void> {
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
@@ -206,6 +184,7 @@ export const userService = {
           throw new ApiError(404, 'User not found');
         }
         await refreshTokenRepository.revokeAllByUserId(deletedUser._id, session);
+        await record(ctx, AuditAction.USER_DELETED, id, session, 'HIGH');
       });
     } finally {
       await session.endSession();

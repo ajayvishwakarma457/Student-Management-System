@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 
 import { userService } from './user.service.js';
 
@@ -12,6 +12,26 @@ import type {
   UserQueryInput,
 } from './user.validation.js';
 
+import { UserRole } from '../../constants/roles.js';
+import { ApiError } from '../../utils/api-error.js';
+import { auditLogService } from '../audit-logs/audit-log.service.js';
+import { AuditAction } from '../../constants/audit-events.js';
+import type { AuditEventInput } from '../audit-logs/audit-log.types.js';
+import type { AdminAuditContext } from './user.service.js';
+
+async function audited<T>(req: Request, action: AuditEventInput['action'], resourceId: string | null, fn: (ctx: AdminAuditContext) => Promise<T>): Promise<T> {
+  if (!req.user) throw new ApiError(401, 'Authentication required');
+  if (req.user.role !== UserRole.ADMIN) throw new ApiError(403, 'Forbidden');
+  const ctx = { actorId: req.user.id, actorRole: req.user.role, requestId: typeof req.id === 'string' ? req.id : null };
+  try { return await fn(ctx); }
+  catch (error) {
+    // Only definite business rejections; infrastructure/commit ambiguity is not a confirmed failure.
+    if (error instanceof ApiError && [400, 404, 409].includes(error.statusCode)) {
+      await auditLogService.recordBestEffort({ ...ctx, action, resourceId, resourceType: 'USER', outcome: 'FAILURE', severity: 'WARNING', reasonCode: 'OPERATION_REJECTED' });
+    }
+    throw error;
+  }
+}
 export const userController = {
   // Create user
   createUser: (async (req, res) => {
@@ -19,7 +39,7 @@ export const userController = {
       .body as CreateUserInput;
 
     const user =
-      await userService.createUser(data);
+      await audited(req, AuditAction.USER_CREATED, null, ctx => userService.createUser(data, ctx));
 
     req.log.info(
       {
@@ -83,7 +103,7 @@ export const userController = {
       .body as UpdateUserInput;
 
     const user =
-      await userService.updateUser(id, data);
+      await audited(req, AuditAction.USER_UPDATED, id, ctx => userService.updateUser(id, data, ctx));
 
     req.log.info(
       {
@@ -112,7 +132,7 @@ export const userController = {
       .body as UpdateUserStatusInput;
 
     const user =
-      await userService.updateUserStatus(id, data);
+      await audited(req, data.isActive ? AuditAction.USER_ACTIVATED : AuditAction.USER_DEACTIVATED, id, ctx => userService.updateUserStatus(id, data, ctx));
 
     const message = user.isActive
       ? 'User account is active'
@@ -144,7 +164,7 @@ export const userController = {
     const data = res.locals.validated
       .body as ResetUserPasswordInput;
 
-    await userService.resetUserPassword(id, data);
+    await audited(req, AuditAction.PASSWORD_RESET, id, ctx => userService.resetUserPassword(id, data, ctx));
 
     req.log.info(
       {
@@ -169,7 +189,7 @@ export const userController = {
       id: string;
     };
 
-    await userService.deleteUser(id);
+    await audited(req, AuditAction.USER_DELETED, id, ctx => userService.deleteUser(id, ctx));
 
     req.log.info(
       {
