@@ -158,7 +158,10 @@ export const userRepository = {
     return User.findByIdAndUpdate(
       id,
       {
-        $set: data,
+        $set: {
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.email !== undefined ? { email: data.email } : {}),
+        },
       },
       {
         new: true,

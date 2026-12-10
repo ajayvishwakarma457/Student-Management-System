@@ -22,6 +22,10 @@ const startServer = async (): Promise<void> => {
       );
     });
 
+    server.requestTimeout = 30_000;
+    server.headersTimeout = 15_000;
+    server.keepAliveTimeout = 5_000;
+
     server.on('error', (error) => {
       logger.fatal({ err: error }, 'HTTP server error');
       void shutdown('SERVER_ERROR', 1);

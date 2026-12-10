@@ -128,7 +128,14 @@ export const studentRepository = {
   ) {
     return Student.findByIdAndUpdate(
       id,
-      { $set: data },
+      { $set: {
+        ...(data.firstName !== undefined ? { firstName: data.firstName } : {}),
+        ...(data.lastName !== undefined ? { lastName: data.lastName } : {}),
+        ...(data.email !== undefined ? { email: data.email } : {}),
+        ...(data.phone !== undefined ? { phone: data.phone } : {}),
+        ...(data.admissionDate !== undefined ? { admissionDate: data.admissionDate } : {}),
+        ...(data.status !== undefined ? { status: data.status } : {}),
+      } },
       {
         new: true,
         runValidators: true,

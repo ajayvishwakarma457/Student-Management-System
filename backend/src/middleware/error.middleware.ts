@@ -75,6 +75,15 @@ export const errorMiddleware: ErrorRequestHandler = (
     message = 'Request body too large';
   }
 
+  else if (error?.type === 'encoding.unsupported' || error?.type === 'charset.unsupported') {
+    statusCode = 415;
+    message = 'Unsupported request encoding or charset';
+  }
+  else if (error?.type === 'request.aborted' || error?.type === 'request.size.invalid') {
+    statusCode = 400;
+    message = 'Invalid or incomplete request body';
+  }
+
   // Structured error logging
   if (statusCode >= 500) {
     req.log.error(

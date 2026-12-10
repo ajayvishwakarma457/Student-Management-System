@@ -33,6 +33,7 @@ export const createStudentSchema = z.strictObject({
     .string()
     .trim()
     .toLowerCase()
+    .max(254)
     .pipe(z.email()),
 
   phone: z
@@ -58,6 +59,7 @@ export const updateStudentSchema = createStudentSchema
     studentCode: true,
     userId: true,
   })
+  .extend({ status: z.enum(StudentStatus) })
   .partial()
   .refine(
     (data) => Object.keys(data).length > 0,

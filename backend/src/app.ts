@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { corsOptions } from './config/cors.js';
 
+import { validateRequestEnvelope, validateJsonBody } from './middleware/request-security.middleware.js';
 import { globalApiLimiter } from './middleware/rate-limit.middleware.js';
 import { httpLogger } from './middleware/http-logger.middleware.js';
 import { notFoundMiddleware } from './middleware/not-found.middleware.js';
@@ -15,6 +16,7 @@ import { ApiResponse } from './utils/api-response.js';
 import routes from './routes/index.js';
 
 const app = express();
+app.set('query parser', 'simple');
 
 // Global middleware
 app.use(httpLogger);
@@ -38,14 +40,9 @@ app.use(cors(corsOptions));
 
 app.use('/api/v1', globalApiLimiter);
 
-app.use(express.json({ limit: '1mb' }));
-
-app.use(
-  express.urlencoded({
-    extended: true,
-    limit: '1mb',
-  })
-);
+app.use('/api/v1', validateRequestEnvelope);
+app.use('/api/v1', express.json({ limit: '1mb', strict: true, inflate: false }));
+app.use('/api/v1', validateJsonBody);
 
 // Root endpoint
 app.get('/', (_req, res) => {
