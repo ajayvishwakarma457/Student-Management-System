@@ -33,7 +33,10 @@ const envSchema = z.object({
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
 
-  CORS_ORIGIN: z.url()
+  CORS_ORIGIN: z.url().refine((value) => {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && value === url.origin;
+  }, 'CORS_ORIGIN must be an exact HTTP or HTTPS origin without a trailing slash')
 }).refine(
   (data) => data.JWT_SECRET !== data.JWT_REFRESH_SECRET,
   {
@@ -42,7 +45,10 @@ const envSchema = z.object({
   }
 );
 
-const result = envSchema.safeParse(process.env);
+const result = envSchema.refine(
+  (data) => data.NODE_ENV !== 'production' || data.CORS_ORIGIN.startsWith('https://'),
+  { message: 'Production CORS_ORIGIN must use HTTPS', path: ['CORS_ORIGIN'] }
+).safeParse(process.env);
 
 if (!result.success) {
   console.error(
