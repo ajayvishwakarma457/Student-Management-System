@@ -18,6 +18,8 @@ import type {
 const studentFields =
   'studentCode firstName lastName email status';
 
+const profileFields = '_id studentId dateOfBirth gender address guardianName guardianPhone profileImage createdAt updatedAt';
+
 export const studentProfileRepository = {
   // Create student profile
   async create(data: CreateStudentProfileInput) {
@@ -48,7 +50,8 @@ export const studentProfileRepository = {
         .sort({ createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
-        .lean()
+        .select(profileFields)
+      .lean()
         .exec(),
 
       StudentProfile.countDocuments(filter).exec(),
@@ -71,6 +74,7 @@ export const studentProfileRepository = {
   async findById(id: string) {
     return StudentProfile.findById(id)
       .populate('studentId', studentFields)
+      .select(profileFields)
       .lean()
       .exec();
   },
@@ -81,6 +85,7 @@ export const studentProfileRepository = {
       studentId,
     })
       .populate('studentId', studentFields)
+      .select(profileFields)
       .lean()
       .exec();
   },
@@ -90,18 +95,13 @@ export const studentProfileRepository = {
     id: string,
     data: UpdateStudentProfileInput
   ) {
-    const { address, ...fields } = data;
-
-    const update: Record<string, unknown> = {
-      ...fields,
-    };
-
-    // Update individual embedded address fields
-    if (address) {
-      for (const [key, value] of Object.entries(address)) {
-        if (value !== undefined) {
-          update[`address.${key}`] = value;
-        }
+    const update: Record<string, unknown> = {};
+    for (const key of ['dateOfBirth', 'gender', 'guardianName', 'guardianPhone', 'profileImage'] as const) {
+      if (data[key] !== undefined) update[key] = data[key];
+    }
+    if (data.address) {
+      for (const key of ['street', 'city', 'state', 'country', 'postalCode'] as const) {
+        if (data.address[key] !== undefined) update[`address.${key}`] = data.address[key];
       }
     }
 
@@ -119,6 +119,7 @@ export const studentProfileRepository = {
       }
     )
       .populate('studentId', studentFields)
+      .select(profileFields)
       .lean()
       .exec();
   },
@@ -126,6 +127,7 @@ export const studentProfileRepository = {
   // Delete student profile
   async deleteById(id: string) {
     return StudentProfile.findByIdAndDelete(id)
+      .select(profileFields)
       .lean()
       .exec();
   },

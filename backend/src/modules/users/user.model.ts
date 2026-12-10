@@ -53,6 +53,13 @@ const userSchema = new Schema<IUser>(
     timestamps: true,
     collection: 'users',
     versionKey: false,
+    toJSON: {
+      transform: (_doc, ret) => {
+        Reflect.deleteProperty(ret, 'password');
+        Reflect.deleteProperty(ret, 'tokenVersion');
+        return ret;
+      },
+    },
   }
 );
 

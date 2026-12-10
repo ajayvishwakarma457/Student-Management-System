@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 export const durationSeconds = (value: string): number => {
   const match = /^([1-9]\d*)([smhd])$/.exec(value);
@@ -69,7 +69,7 @@ const result = envSchema.refine(
 if (!result.success) {
   console.error(
     'Invalid environment variables:',
-    z.flattenError(result.error).fieldErrors
+    [...new Set(result.error.issues.map(issue => issue.path[0] ?? "configuration"))]
   );
 
   process.exit(1);

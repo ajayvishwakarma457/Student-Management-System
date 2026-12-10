@@ -4,6 +4,12 @@ import { logger } from '../config/logger.js';
 
 export const httpLogger = pinoHttp({
   logger,
+  wrapSerializers: false,
+  serializers: {
+    req: (req) => ({ id: req.id, method: req.method }),
+    res: (res) => ({ statusCode: res.statusCode }),
+    err: () => ({ type: 'RequestError' }),
+  },
 
   genReqId: (_req, res) => {
     const requestId = randomUUID();

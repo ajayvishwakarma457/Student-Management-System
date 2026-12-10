@@ -23,7 +23,7 @@ export const errorMiddleware: ErrorRequestHandler = (
   if (error instanceof ApiError) {
     statusCode = error.statusCode;
     message = error.message;
-    errors = error.errors;
+    errors = [];
   }
 
   // Zod validation errors
@@ -33,7 +33,7 @@ export const errorMiddleware: ErrorRequestHandler = (
 
     errors = error.issues.map((issue) => ({
       field: issue.path.join('.'),
-      message: issue.message,
+      message: 'Invalid field value',
     }));
   }
 
@@ -51,7 +51,7 @@ export const errorMiddleware: ErrorRequestHandler = (
   // Invalid MongoDB ObjectId or cast errors
   else if (error instanceof mongoose.Error.CastError) {
     statusCode = 400;
-    message = `Invalid value for ${error.path}`;
+    message = 'Invalid field value';
   }
 
   // MongoDB duplicate key errors
@@ -84,6 +84,11 @@ export const errorMiddleware: ErrorRequestHandler = (
     message = 'Invalid or incomplete request body';
   }
 
+  if (statusCode >= 500) {
+    message = 'Internal server error';
+    errors = [];
+  }
+
   // Structured error logging
   if (statusCode >= 500) {
     req.log.error(
@@ -102,6 +107,7 @@ export const errorMiddleware: ErrorRequestHandler = (
     );
   }
 
+  res.setHeader('Cache-Control', 'no-store');
   res.status(statusCode).json({
     success: false,
     statusCode,

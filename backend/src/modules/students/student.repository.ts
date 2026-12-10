@@ -15,6 +15,8 @@ const escapeRegex = (value: string): string => {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 };
 
+const studentFields = '_id userId studentCode firstName lastName email phone admissionDate status createdAt updatedAt';
+
 export const studentRepository = {
   // Create student
   async create(data: CreateStudentInput) {
@@ -68,7 +70,8 @@ export const studentRepository = {
         })
         .skip(skip)
         .limit(limit)
-        .lean()
+        .select(studentFields)
+      .lean()
         .exec(),
 
       Student.countDocuments(filter).exec(),
@@ -90,6 +93,7 @@ export const studentRepository = {
   // Find student by ID
   async findById(id: string) {
     return Student.findById(id)
+      .select(studentFields)
       .lean()
       .exec();
   },
@@ -99,6 +103,7 @@ export const studentRepository = {
     return Student.findOne({
       email: email.trim().toLowerCase(),
     })
+      .select(studentFields)
       .lean()
       .exec();
   },
@@ -108,6 +113,7 @@ export const studentRepository = {
     return Student.findOne({
       studentCode: studentCode.trim().toUpperCase(),
     })
+      .select(studentFields)
       .lean()
       .exec();
   },
@@ -117,6 +123,7 @@ export const studentRepository = {
     return Student.findOne({
       userId,
     })
+      .select(studentFields)
       .lean()
       .exec();
   },
@@ -141,6 +148,7 @@ export const studentRepository = {
         runValidators: true,
       }
     )
+      .select(studentFields)
       .lean()
       .exec();
   },
@@ -148,6 +156,7 @@ export const studentRepository = {
   // Delete student
   async deleteById(id: string) {
     return Student.findByIdAndDelete(id)
+      .select(studentFields)
       .lean()
       .exec();
   },

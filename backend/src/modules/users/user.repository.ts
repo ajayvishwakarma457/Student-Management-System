@@ -32,7 +32,7 @@ const escapeRegex = (value: string): string => {
 export const userRepository = {
   // Create user
   async create(data: CreateUserData) {
-    const user = await User.create(data);
+    const user = await User.create({ name: data.name, email: data.email, password: data.password, role: data.role });
 
     // Never return the password hash
     return {
