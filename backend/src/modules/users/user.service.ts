@@ -1,4 +1,6 @@
-import bcrypt from 'bcrypt';
+// import bcrypt from 'bcrypt';
+
+import { hashPassword } from '../../utils/password.js';
 
 import { userRepository } from './user.repository.js';
 
@@ -17,7 +19,7 @@ import type {
   UserQueryInput,
 } from './user.validation.js';
 
-const SALT_ROUNDS = 12;
+// const SALT_ROUNDS = 12;
 
 // Protect the last active administrator
 const ensureAdminCanBeRemoved = async (
@@ -52,10 +54,7 @@ export const userService = {
       );
     }
 
-    const hashedPassword = await bcrypt.hash(
-      data.password,
-      SALT_ROUNDS
-    );
+    const hashedPassword = await hashPassword(data.password);
 
     return userRepository.create({
       ...data,
@@ -190,10 +189,7 @@ export const userService = {
       );
     }
 
-    const hashedPassword = await bcrypt.hash(
-      data.password,
-      SALT_ROUNDS
-    );
+    const hashedPassword = await hashPassword(data.password);
 
     const updatedUser =
       await userRepository.updatePassword(
