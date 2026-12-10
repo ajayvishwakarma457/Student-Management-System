@@ -47,3 +47,7 @@ export interface RefreshResponse {
 export interface LogoutInput {
   refreshToken: string;
 }
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+}

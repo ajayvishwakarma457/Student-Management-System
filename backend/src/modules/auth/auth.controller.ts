@@ -2,11 +2,24 @@ import type { Request, Response } from 'express';
 
 import { authService } from './auth.service.js';
 
-import { loginSchema, refreshSchema, logoutSchema } from './auth.validation.js';
+import { loginSchema, refreshSchema, logoutSchema, changePasswordSchema } from './auth.validation.js';
 
 import { ApiError } from '../../utils/api-error.js';
 
 class AuthController {
+  async changePassword(req: Request, res: Response): Promise<void> {
+    if (!req.user) throw new ApiError(401, 'Authentication required');
+    const result = changePasswordSchema.safeParse(req.body);
+    if (!result.success) throw new ApiError(400, 'Invalid password change request');
+
+    await authService.changePassword(req.user.id, result.data);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      success: true,
+      message: 'Password changed successfully. Please log in again.',
+    });
+  }
+
   async getMe(req: Request, res: Response): Promise<void> {
     if (!req.user) {
       throw new ApiError(401, 'Authentication required');

@@ -39,3 +39,12 @@ export type RefreshTokenRequest = z.infer<
 >;
 
 export type LogoutRequest = z.infer<typeof logoutSchema>;
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(72)
+    .refine(value => Buffer.byteLength(value, 'utf8') <= 72),
+  newPassword: z.string().min(12).max(72)
+    .refine(value => Buffer.byteLength(value, 'utf8') <= 72),
+}).strict().refine(
+  value => value.currentPassword !== value.newPassword,
+  { message: 'New password must differ from current password', path: ['newPassword'] }
+);

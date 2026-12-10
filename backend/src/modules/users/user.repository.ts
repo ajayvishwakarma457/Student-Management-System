@@ -145,7 +145,7 @@ export const userRepository = {
   // Get user with password hash for password change
   async findByIdWithPassword(id: string) {
     return User.findById(id)
-      .select('+password')
+      .select('+password +tokenVersion')
       .lean()
       .exec();
   },
@@ -216,6 +216,21 @@ export const userRepository = {
       .select(publicUserFields)
       .lean()
       .exec();
+  },
+
+  // Compare-and-set password change; do not overwrite concurrent updates.
+  async changePasswordIfCurrent(
+    id: string,
+    expectedHash: string,
+    expectedVersion: number,
+    hashedPassword: string,
+    session: ClientSession
+  ) {
+    return User.findOneAndUpdate(
+      { _id: id, isActive: true, password: expectedHash, tokenVersion: expectedVersion },
+      { $set: { password: hashedPassword }, $inc: { tokenVersion: 1 } },
+      { new: true, runValidators: true, session }
+    ).select(publicUserFields).lean().exec();
   },
 
   // Delete user

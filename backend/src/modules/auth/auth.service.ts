@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 
 import { User } from '../users/user.model.js';
+import { userRepository } from '../users/user.repository.js';
 
-import { comparePassword } from '../../utils/password.js';
+import { comparePassword, hashPassword } from '../../utils/password.js';
 
 import {
   generateAccessToken,
@@ -24,10 +25,40 @@ import type {
   LoginResponse,
   RefreshInput,
   RefreshResponse,
-  LogoutInput
+  LogoutInput,
+  ChangePasswordInput,
 } from './auth.types.js';
 
 class AuthService {
+  async changePassword(userId: string, input: ChangePasswordInput): Promise<void> {
+    const user = await userRepository.findByIdWithPassword(userId);
+    if (!user) throw new ApiError(401, 'User no longer exists');
+    if (!user.isActive) throw new ApiError(403, 'Account is inactive');
+
+    if (!(await comparePassword(input.currentPassword, user.password))) {
+      throw new ApiError(401, 'Current password is incorrect');
+    }
+    if (await comparePassword(input.newPassword, user.password)) {
+      throw new ApiError(400, 'New password must differ from current password');
+    }
+
+    const hashedPassword = await hashPassword(input.newPassword);
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const updated = await userRepository.changePasswordIfCurrent(
+          userId, user.password, user.tokenVersion, hashedPassword, session
+        );
+        if (!updated) {
+          throw new ApiError(409, 'Account changed concurrently. Please log in again.');
+        }
+        await refreshTokenRepository.revokeAllByUserId(updated._id, session);
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
+
 
   async login(input: LoginInput): Promise<LoginResponse> {
     const email = input.email.trim().toLowerCase();
