@@ -233,6 +233,19 @@ export const userRepository = {
     ).select(publicUserFields).lean().exec();
   },
 
+  // Invalidate sessions only if the authenticated version is still current.
+  async incrementTokenVersionIfCurrent(
+    id: string,
+    expectedVersion: number,
+    session: ClientSession
+  ) {
+    return User.findOneAndUpdate(
+      { _id: id, isActive: true, tokenVersion: expectedVersion },
+      { $inc: { tokenVersion: 1 } },
+      { new: true, runValidators: true, session }
+    ).select(publicUserFields).lean().exec();
+  },
+
   // Delete user
   async deleteById(id: string, session?: ClientSession) {
     return User.findByIdAndDelete(id).session(session ?? null)

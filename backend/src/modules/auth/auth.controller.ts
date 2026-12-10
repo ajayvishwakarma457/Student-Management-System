@@ -7,12 +7,26 @@ import { loginSchema, refreshSchema, logoutSchema, changePasswordSchema } from '
 import { ApiError } from '../../utils/api-error.js';
 
 class AuthController {
+  async logoutAll(req: Request, res: Response): Promise<void> {
+    if (!req.user || req.authTokenVersion === undefined) {
+      throw new ApiError(401, 'Authentication required');
+    }
+    await authService.logoutAll(req.user.id, req.authTokenVersion);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      success: true,
+      message: 'Logged out from all devices successfully',
+    });
+  }
+
   async changePassword(req: Request, res: Response): Promise<void> {
-    if (!req.user) throw new ApiError(401, 'Authentication required');
+    if (!req.user || req.authTokenVersion === undefined) {
+      throw new ApiError(401, 'Authentication required');
+    }
     const result = changePasswordSchema.safeParse(req.body);
     if (!result.success) throw new ApiError(400, 'Invalid password change request');
 
-    await authService.changePassword(req.user.id, result.data);
+    await authService.changePassword(req.user.id, result.data, req.authTokenVersion);
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).json({
       success: true,

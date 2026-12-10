@@ -30,10 +30,30 @@ import type {
 } from './auth.types.js';
 
 class AuthService {
-  async changePassword(userId: string, input: ChangePasswordInput): Promise<void> {
+  async logoutAll(userId: string, expectedVersion: number): Promise<void> {
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const updated = await userRepository.incrementTokenVersionIfCurrent(
+          userId, expectedVersion, session
+        );
+        if (!updated) {
+          throw new ApiError(401, 'Session has been invalidated');
+        }
+        await refreshTokenRepository.revokeAllByUserId(updated._id, session);
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  async changePassword(userId: string, input: ChangePasswordInput, expectedVersion: number): Promise<void> {
     const user = await userRepository.findByIdWithPassword(userId);
     if (!user) throw new ApiError(401, 'User no longer exists');
     if (!user.isActive) throw new ApiError(403, 'Account is inactive');
+    if (user.tokenVersion !== expectedVersion) {
+      throw new ApiError(401, 'Session has been invalidated');
+    }
 
     if (!(await comparePassword(input.currentPassword, user.password))) {
       throw new ApiError(401, 'Current password is incorrect');
@@ -47,7 +67,7 @@ class AuthService {
     try {
       await session.withTransaction(async () => {
         const updated = await userRepository.changePasswordIfCurrent(
-          userId, user.password, user.tokenVersion, hashedPassword, session
+          userId, user.password, expectedVersion, hashedPassword, session
         );
         if (!updated) {
           throw new ApiError(409, 'Account changed concurrently. Please log in again.');

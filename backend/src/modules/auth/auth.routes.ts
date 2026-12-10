@@ -53,6 +53,14 @@ const changePasswordLimiter = rateLimit({
   },
 });
 
+const logoutAllLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many logout-all requests.' },
+});
+
 // Authentication routes
 router.post(
   '/login',
@@ -75,5 +83,7 @@ router.post(
 router.get('/me', authenticate, authController.getMe);
 
 router.post('/change-password', changePasswordLimiter, authenticate, authController.changePassword);
+
+router.post('/logout-all', logoutAllLimiter, authenticate, authController.logoutAll);
 
 export default router;

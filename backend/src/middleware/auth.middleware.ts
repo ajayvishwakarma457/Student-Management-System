@@ -15,6 +15,7 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
+      authTokenVersion?: number;
     }
   }
 }
@@ -70,6 +71,8 @@ export const authenticate = async (
     email: user.email,
     role: user.role,
   };
+
+  req.authTokenVersion = payload.tokenVersion;
 
   // 6. Continue to the next middleware
   next();
