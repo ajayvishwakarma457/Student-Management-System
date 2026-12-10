@@ -36,6 +36,10 @@ router.get('/attendance', teacherPortalController.getAttendance);
 router.post('/attendance', teacherPortalController.createAttendance);
 router.patch('/attendance/:id', teacherPortalController.updateAttendance);
 
+router.get('/exams', teacherPortalController.getExams);
+router.post('/exams', teacherPortalController.createExam);
+router.patch('/exams/:id', teacherPortalController.updateExam);
+
 // Register future ownership-protected routes above this fallback.
 router.use((_req, _res, next) => {
   next(new ApiError(404, 'Route not found'));

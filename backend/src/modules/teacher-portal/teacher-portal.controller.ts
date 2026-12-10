@@ -1,3 +1,4 @@
+import { examQuerySchema, createExamSchema, updateExamSchema, examIdSchema } from '../exams/exam.validation.js';
 import { attendanceQuerySchema, createAttendanceSchema, updateAttendanceSchema, attendanceIdSchema } from '../attendance/attendance.validation.js';
 import type { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error.js';
@@ -43,5 +44,17 @@ export const teacherPortalController = {
   async updateAttendance(req: Request, res: Response) {
     const { id } = attendanceIdSchema.parse(req.params);
     send(res, await teacherPortalService.updateAttendance(actor(req), id, updateAttendanceSchema.parse(req.body)));
+  },
+  async getExams(req: Request, res: Response) {
+    send(res, await teacherPortalService.getExams(actor(req), examQuerySchema.parse(req.query)));
+  },
+  async createExam(req: Request, res: Response) {
+    const data = await teacherPortalService.createExam(actor(req), createExamSchema.parse(req.body));
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({ success: true, message: 'Exam created successfully', data });
+  },
+  async updateExam(req: Request, res: Response) {
+    const { id } = examIdSchema.parse(req.params);
+    send(res, await teacherPortalService.updateExam(actor(req), id, updateExamSchema.parse(req.body)));
   },
 };

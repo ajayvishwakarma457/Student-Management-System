@@ -1,3 +1,6 @@
+import { Exam } from '../exams/exam.model.js';
+import type { IExam } from '../exams/exam.types.js';
+import type { ExamQueryInput, UpdateExamInput } from '../exams/exam.validation.js';
 import { Attendance } from '../attendance/attendance.model.js';
 import type { AttendanceQueryInput, UpdateAttendanceInput } from '../attendance/attendance.validation.js';
 import type { Types } from 'mongoose';
@@ -84,5 +87,35 @@ export const teacherPortalRepository = {
   },
   updateAttendance(id: string, subjectIds: Types.ObjectId[], data: UpdateAttendanceInput) {
     return Attendance.findOneAndUpdate({ _id: id, subjectId: { $in: subjectIds } }, { $set: data }, { new: true, runValidators: true }).lean().exec();
+  },
+  async findExams(subjectIds: Types.ObjectId[], query: ExamQueryInput) {
+    const { page, limit, search, fromDate, toDate, sortBy, sortOrder } = query;
+    const escaped = search?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const filter = {
+      subjectId: { $in: subjectIds },
+      ...(escaped ? { name: new RegExp(escaped, 'i') } : {}),
+      ...(fromDate || toDate ? { examDate: { ...(fromDate ? { $gte: fromDate } : {}), ...(toDate ? { $lte: toDate } : {}) } } : {}),
+    };
+    const direction: 1 | -1 = sortOrder === 'asc' ? 1 : -1;
+    const [exams, total] = await Promise.all([
+      Exam.find(filter).sort({ [sortBy]: direction, _id: direction }).skip((page - 1) * limit).limit(limit).lean().exec(),
+      Exam.countDocuments(filter).exec(),
+    ]);
+    return { exams, pagination: pagination(page, limit, total) };
+  },
+  findExam(id: string, subjectIds: Types.ObjectId[]) {
+    return Exam.findOne({ _id: id, subjectId: { $in: subjectIds } }).lean().exec();
+  },
+  async updateExam(existing: IExam, subjectIds: Types.ObjectId[], data: UpdateExamInput) {
+    // Validate the complete merged document; the model's marks validator uses document context.
+    const candidate = Exam.hydrate(existing);
+    candidate.set(data);
+    await candidate.validate();
+    // Compare the original values to prevent stale updates to the same exam.
+    return Exam.findOneAndUpdate({
+      _id: existing._id, subjectId: { $in: subjectIds },
+      updatedAt: existing.updatedAt, name: existing.name, examDate: existing.examDate,
+      totalMarks: existing.totalMarks, passingMarks: existing.passingMarks,
+    }, { $set: data }, { new: true }).lean().exec();
   },
 };

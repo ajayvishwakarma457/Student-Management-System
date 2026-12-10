@@ -1,3 +1,6 @@
+import { examService } from '../exams/exam.service.js';
+import { Result } from '../results/result.model.js';
+import type { ExamQueryInput, CreateExamInput, UpdateExamInput } from '../exams/exam.validation.js';
 import { getTeacherSubjectIds, assertTeacherOwnsSubject } from '../../utils/resource-ownership.js';
 import { Enrollment } from '../enrollments/enrollment.model.js';
 import { EnrollmentStatus } from '../enrollments/enrollment.types.js';
@@ -58,5 +61,35 @@ export const teacherPortalService = {
     const attendance = await teacherPortalRepository.updateAttendance(id, ids, data);
     if (!attendance) throw new ApiError(404, 'Resource not found');
     return attendance;
+  },
+  async getExams(user: AuthUser, query: ExamQueryInput) {
+    let ids = await getTeacherSubjectIds(user);
+    if (query.subjectId) {
+      ids = ids.filter(id => id.toString() === query.subjectId!.toLowerCase());
+      if (!ids.length) throw new ApiError(404, 'Resource not found');
+    }
+    return teacherPortalRepository.findExams(ids, query);
+  },
+  async createExam(user: AuthUser, data: CreateExamInput) {
+    await assertTeacherOwnsSubject(user, data.subjectId);
+    return examService.createExam(data);
+  },
+  async updateExam(user: AuthUser, id: string, data: UpdateExamInput) {
+    const ids = await getTeacherSubjectIds(user);
+    const existing = await teacherPortalRepository.findExam(id, ids);
+    if (!existing) throw new ApiError(404, 'Resource not found');
+    const total = data.totalMarks ?? existing.totalMarks;
+    const passing = data.passingMarks ?? existing.passingMarks;
+    if (!Number.isSafeInteger(total) || !Number.isSafeInteger(passing) || total < 1 || passing < 1 || passing > total) {
+      throw new ApiError(400, 'Invalid examination marks');
+    }
+    const changed = total !== existing.totalMarks || passing !== existing.passingMarks ||
+      (data.examDate !== undefined && data.examDate.getTime() !== existing.examDate.getTime());
+    if (changed && await Result.exists({ examId: id })) {
+      throw new ApiError(409, 'Cannot change exam marks or date after results have been recorded');
+    }
+    const updated = await teacherPortalRepository.updateExam(existing, ids, data);
+    if (!updated) throw new ApiError(409, 'Exam changed concurrently. Please retry.');
+    return updated;
   },
 };
