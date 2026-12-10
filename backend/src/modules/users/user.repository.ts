@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { ClientSession, FilterQuery } from 'mongoose';
 
 import { User } from './user.model.js';
 
@@ -114,8 +114,9 @@ export const userRepository = {
   },
 
   // Get user by ID
-  async findById(id: string) {
+  async findById(id: string, session?: ClientSession) {
     return User.findById(id)
+      .session(session ?? null)
       .select(publicUserFields)
       .lean()
       .exec();
@@ -172,7 +173,8 @@ export const userRepository = {
   // Activate or deactivate user
   async updateStatus(
     id: string,
-    isActive: boolean
+    isActive: boolean,
+    session?: ClientSession
   ) {
     return User.findByIdAndUpdate(
       id,
@@ -183,6 +185,7 @@ export const userRepository = {
       {
         new: true,
         runValidators: true,
+        session,
       }
     )
       .select(publicUserFields)
@@ -193,7 +196,8 @@ export const userRepository = {
   // Update hashed password
   async updatePassword(
     id: string,
-    hashedPassword: string
+    hashedPassword: string,
+    session?: ClientSession
   ) {
     return User.findByIdAndUpdate(
       id,
@@ -206,6 +210,7 @@ export const userRepository = {
       {
         new: true,
         runValidators: true,
+        session,
       }
     )
       .select(publicUserFields)
@@ -214,8 +219,8 @@ export const userRepository = {
   },
 
   // Delete user
-  async deleteById(id: string) {
-    return User.findByIdAndDelete(id)
+  async deleteById(id: string, session?: ClientSession) {
+    return User.findByIdAndDelete(id).session(session ?? null)
       .select(publicUserFields)
       .lean()
       .exec();
@@ -231,10 +236,10 @@ export const userRepository = {
   },
 
   // Count active administrators
-  async countActiveAdmins(): Promise<number> {
+  async countActiveAdmins(session?: ClientSession): Promise<number> {
     return User.countDocuments({
       role: UserRole.ADMIN,
       isActive: true,
-    }).exec();
+    }).session(session ?? null).exec();
   },
 };

@@ -1,3 +1,5 @@
+import mongoose, { type ClientSession } from 'mongoose';
+
 import { refreshTokenRepository } from '../auth/refresh-token.repository.js';
 
 import { hashPassword } from '../../utils/password.js';
@@ -22,14 +24,15 @@ import type {
 // Protect the last active administrator
 const ensureAdminCanBeRemoved = async (
   role: UserRole,
-  isActive: boolean
+  isActive: boolean,
+  session: ClientSession
 ): Promise<void> => {
   if (role !== UserRole.ADMIN || !isActive) {
     return;
   }
 
   const activeAdmins =
-    await userRepository.countActiveAdmins();
+    await userRepository.countActiveAdmins(session);
 
   if (activeAdmins <= 1) {
     throw new ApiError(
@@ -129,160 +132,83 @@ export const userService = {
   },
 
   // Activate or deactivate account
-  async updateUserStatus(
-    id: string,
-    data: UpdateUserStatusInput
-  ) {
-    const existingUser =
-      await userRepository.findById(id);
-
-    if (!existingUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
+  async updateUserStatus(id: string, data: UpdateUserStatusInput) {
+    const session = await mongoose.startSession();
+    try {
+      return await session.withTransaction(async () => {
+        const existingUser = await userRepository.findById(id, session);
+        if (!existingUser) {
+          throw new ApiError(404, 'User not found');
+        }
+        if (existingUser.isActive === data.isActive) {
+          if (!data.isActive) {
+            await refreshTokenRepository.revokeAllByUserId(existingUser._id, session);
+          }
+          return existingUser;
+        }
+        if (!data.isActive) {
+          await ensureAdminCanBeRemoved(existingUser.role, existingUser.isActive, session);
+        }
+        const updatedUser = await userRepository.updateStatus(id, data.isActive, session);
+        if (!updatedUser) {
+          throw new ApiError(404, 'User not found');
+        }
+        if (!data.isActive) {
+          await refreshTokenRepository.revokeAllByUserId(updatedUser._id, session);
+        }
+        return updatedUser;
+      });
+    } finally {
+      await session.endSession();
     }
-
-    // Return existing user if status is unchanged
-    if (existingUser.isActive === data.isActive) {
-      // Ensure inactive users have no active refresh sessions
-      if (!data.isActive) {
-        await refreshTokenRepository.revokeAllByUserId(
-          existingUser._id
-        );
-      }
-
-      return existingUser;
-    }
-
-    // Protect the last active administrator
-    if (!data.isActive) {
-      await ensureAdminCanBeRemoved(
-        existingUser.role,
-        existingUser.isActive
-      );
-    }
-
-    const updatedUser =
-      await userRepository.updateStatus(
-        id,
-        data.isActive
-      );
-
-    if (!updatedUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
-
-    // Revoke all sessions when account is deactivated
-    if (!data.isActive) {
-      await refreshTokenRepository.revokeAllByUserId(
-        updatedUser._id
-      );
-    }
-
-    return updatedUser;
   },
 
   // Reset user password
-  async resetUserPassword(
-    id: string,
-    data: ResetUserPasswordInput
-  ): Promise<void> {
-    const existingUser =
-      await userRepository.findById(id);
-
-    if (!existingUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
+  async resetUserPassword(id: string, data: ResetUserPasswordInput): Promise<void> {
+    // Hash outside the transaction to keep it short.
+    const hashedPassword = await hashPassword(data.password);
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const updatedUser = await userRepository.updatePassword(id, hashedPassword, session);
+        if (!updatedUser) {
+          throw new ApiError(404, 'User not found');
+        }
+        await refreshTokenRepository.revokeAllByUserId(updatedUser._id, session);
+      });
+    } finally {
+      await session.endSession();
     }
-
-    // Hash the new password
-    const hashedPassword =
-      await hashPassword(data.password);
-
-    // Update the password
-    const updatedUser =
-      await userRepository.updatePassword(
-        id,
-        hashedPassword
-      );
-
-    if (!updatedUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
-
-    // Revoke all existing refresh token sessions
-    await refreshTokenRepository.revokeAllByUserId(
-      updatedUser._id
-    );
   },
 
   // Delete user
   async deleteUser(id: string): Promise<void> {
-    const existingUser =
-      await userRepository.findById(id);
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const existingUser = await userRepository.findById(id, session);
+        if (!existingUser) {
+          throw new ApiError(404, 'User not found');
+        }
+        await ensureAdminCanBeRemoved(existingUser.role, existingUser.isActive, session);
 
-    if (!existingUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
+        // Do not run parallel queries within a transaction.
+        const linkedStudent = await Student.exists({ userId: id }).session(session);
+        if (linkedStudent) {
+          throw new ApiError(409, 'Cannot delete user linked to a student');
+        }
+        const linkedTeacher = await Teacher.exists({ userId: id }).session(session);
+        if (linkedTeacher) {
+          throw new ApiError(409, 'Cannot delete user linked to a teacher');
+        }
+        const deletedUser = await userRepository.deleteById(id, session);
+        if (!deletedUser) {
+          throw new ApiError(404, 'User not found');
+        }
+        await refreshTokenRepository.revokeAllByUserId(deletedUser._id, session);
+      });
+    } finally {
+      await session.endSession();
     }
-
-    // Protect the last active administrator
-    await ensureAdminCanBeRemoved(
-      existingUser.role,
-      existingUser.isActive
-    );
-
-    // Check database relationships
-    const [linkedStudent, linkedTeacher] =
-      await Promise.all([
-        Student.exists({
-          userId: id,
-        }),
-
-        Teacher.exists({
-          userId: id,
-        }),
-      ]);
-
-    if (linkedStudent) {
-      throw new ApiError(
-        409,
-        'Cannot delete user linked to a student'
-      );
-    }
-
-    if (linkedTeacher) {
-      throw new ApiError(
-        409,
-        'Cannot delete user linked to a teacher'
-      );
-    }
-
-    // Delete user
-    const deletedUser =
-      await userRepository.deleteById(id);
-
-    if (!deletedUser) {
-      throw new ApiError(
-        404,
-        'User not found'
-      );
-    }
-
-    // Revoke all existing refresh token sessions
-    await refreshTokenRepository.revokeAllByUserId(
-      deletedUser._id
-    );
   },
 };
