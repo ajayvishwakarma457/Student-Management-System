@@ -1,6 +1,7 @@
-import type { RequestHandler } from 'express';
+import { ApiError } from '../../utils/api-error.js';
+import type { Request, RequestHandler } from 'express';
 
-import { examService } from './exam.service.js';
+import { examService, type ExamAuditContext } from './exam.service.js';
 
 import { ApiResponse } from '../../utils/api-response.js';
 
@@ -11,6 +12,12 @@ import type {
   UpcomingExamQueryInput,
 } from './exam.validation.js';
 
+function auditContext(req: Request): ExamAuditContext {
+  if (!req.user) throw new ApiError(401, 'Authentication required');
+  const requestId = typeof req.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.id) ? req.id : null;
+  return { actor: req.user, requestId };
+}
+
 export const examController = {
   // Create examination
   createExam: (async (req, res) => {
@@ -18,7 +25,7 @@ export const examController = {
       .body as CreateExamInput;
 
     const exam =
-      await examService.createExam(data);
+      await examService.createExam(data, auditContext(req));
 
     req.log.info(
       {
@@ -125,7 +132,7 @@ export const examController = {
       .body as UpdateExamInput;
 
     const exam =
-      await examService.updateExam(id, data);
+      await examService.updateExam(id, data, auditContext(req));
 
     req.log.info(
       {
@@ -150,7 +157,7 @@ export const examController = {
       id: string;
     };
 
-    await examService.deleteExam(id);
+    await examService.deleteExam(id, auditContext(req));
 
     req.log.info(
       {

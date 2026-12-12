@@ -4,7 +4,6 @@ import { assertTeacherOwnsExam } from '../../utils/resource-ownership.js';
 import { calculateResult } from '../../utils/calculate-result.js';
 import type { ResultQueryInput, CreateResultInput, UpdateResultInput } from '../results/result.validation.js';
 import { examService } from '../exams/exam.service.js';
-import { Result } from '../results/result.model.js';
 import type { ExamQueryInput, CreateExamInput, UpdateExamInput } from '../exams/exam.validation.js';
 import { getTeacherSubjectIds, assertTeacherOwnsSubject } from '../../utils/resource-ownership.js';
 import { Enrollment } from '../enrollments/enrollment.model.js';
@@ -69,27 +68,11 @@ export const teacherPortalService = {
     }
     return teacherPortalRepository.findExams(ids, query);
   },
-  async createExam(user: AuthUser, data: CreateExamInput) {
-    await assertTeacherOwnsSubject(user, data.subjectId);
-    return examService.createExam(data);
+  async createExam(user: AuthUser, data: CreateExamInput, requestId: string | null) {
+    return examService.createExam(data, { actor: user, requestId });
   },
-  async updateExam(user: AuthUser, id: string, data: UpdateExamInput) {
-    const ids = await getTeacherSubjectIds(user);
-    const existing = await teacherPortalRepository.findExam(id, ids);
-    if (!existing) throw new ScopeDeniedError();
-    const total = data.totalMarks ?? existing.totalMarks;
-    const passing = data.passingMarks ?? existing.passingMarks;
-    if (!Number.isSafeInteger(total) || !Number.isSafeInteger(passing) || total < 1 || passing < 1 || passing > total) {
-      throw new ApiError(400, 'Invalid examination marks');
-    }
-    const changed = total !== existing.totalMarks || passing !== existing.passingMarks ||
-      (data.examDate !== undefined && data.examDate.getTime() !== existing.examDate.getTime());
-    if (changed && await Result.exists({ examId: id })) {
-      throw new ApiError(409, 'Cannot change exam marks or date after results have been recorded');
-    }
-    const updated = await teacherPortalRepository.updateExam(existing, ids, data);
-    if (!updated) throw new ApiError(409, 'Exam changed concurrently. Please retry.');
-    return updated;
+  async updateExam(user: AuthUser, id: string, data: UpdateExamInput, requestId: string | null) {
+    return examService.updateExam(id, data, { actor: user, requestId });
   },
   async getResults(user: AuthUser, query: ResultQueryInput) {
     let ids = await teacherPortalRepository.findExamIds(await getTeacherSubjectIds(user));

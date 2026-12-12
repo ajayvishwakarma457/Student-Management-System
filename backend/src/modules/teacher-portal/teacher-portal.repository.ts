@@ -2,8 +2,7 @@ import { Result } from '../results/result.model.js';
 import type { IResult } from '../results/result.types.js';
 import type { ResultQueryInput, UpdateResultInput } from '../results/result.validation.js';
 import { Exam } from '../exams/exam.model.js';
-import type { IExam } from '../exams/exam.types.js';
-import type { ExamQueryInput, UpdateExamInput } from '../exams/exam.validation.js';
+import type { ExamQueryInput } from '../exams/exam.validation.js';
 import { Attendance } from '../attendance/attendance.model.js';
 import type { AttendanceQueryInput } from '../attendance/attendance.validation.js';
 import type { Types } from 'mongoose';
@@ -102,21 +101,6 @@ export const teacherPortalRepository = {
       Exam.countDocuments(filter).exec(),
     ]);
     return { exams, pagination: pagination(page, limit, total) };
-  },
-  findExam(id: string, subjectIds: Types.ObjectId[]) {
-    return Exam.findOne({ _id: id, subjectId: { $in: subjectIds } }).lean().exec();
-  },
-  async updateExam(existing: IExam, subjectIds: Types.ObjectId[], data: UpdateExamInput) {
-    // Validate the complete merged document; the model's marks validator uses document context.
-    const candidate = Exam.hydrate(existing);
-    candidate.set(data);
-    await candidate.validate();
-    // Compare the original values to prevent stale updates to the same exam.
-    return Exam.findOneAndUpdate({
-      _id: existing._id, subjectId: { $in: subjectIds },
-      updatedAt: existing.updatedAt, name: existing.name, examDate: existing.examDate,
-      totalMarks: existing.totalMarks, passingMarks: existing.passingMarks,
-    }, { $set: data }, { new: true }).lean().exec();
   },
   async findExamIds(subjectIds: Types.ObjectId[]) {
     const exams = await Exam.find({ subjectId: { $in: subjectIds } }).select('_id').lean().exec();

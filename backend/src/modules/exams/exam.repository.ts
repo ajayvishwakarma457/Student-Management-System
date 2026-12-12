@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { ClientSession, FilterQuery } from 'mongoose';
 
 import { Exam } from './exam.model.js';
 
@@ -61,10 +61,11 @@ const buildDateFilter = (
 
 export const examRepository = {
   // Create exam
-  async create(data: CreateExamInput) {
-    const exam = await Exam.create(data);
+  async create(data: CreateExamInput, session?: ClientSession) {
+    const exam = new Exam(data);
+    await exam.save({ session });
 
-    await exam.populate(examPopulation);
+    await exam.populate({ ...examPopulation, options: { session } });
 
     return exam.toObject();
   },
@@ -133,16 +134,16 @@ export const examRepository = {
   },
 
   // Get populated exam by ID
-  async findById(id: string) {
-    return Exam.findById(id)
+  async findById(id: string, session?: ClientSession) {
+    return Exam.findById(id).session(session ?? null)
       .populate(examPopulation)
       .lean()
       .exec();
   },
 
   // Get raw exam without population
-  async findRawById(id: string) {
-    return Exam.findById(id)
+  async findRawById(id: string, session?: ClientSession) {
+    return Exam.findById(id).session(session ?? null)
       .lean()
       .exec();
   },
@@ -216,29 +217,17 @@ export const examRepository = {
   },
 
   // Update examination
-  async updateById(
-    id: string,
-    data: UpdateExamInput
-  ) {
-    const exam = await Exam.findById(id).exec();
-
-    if (!exam) {
-      return null;
-    }
-
-    exam.set(data);
-
-    // Execute complete document validation
-    await exam.save();
-
-    await exam.populate(examPopulation);
-
-    return exam.toObject();
+  async updateById(id: string, data: UpdateExamInput, session: ClientSession, existing: IExam) {
+    const candidate = Exam.hydrate(existing);
+    const changes = Object.fromEntries(Object.entries(data).filter(([key, value]) => ['name', 'examDate', 'totalMarks', 'passingMarks'].includes(key) && value !== undefined));
+    candidate.set(changes);
+    await candidate.validate();
+    return Exam.findOneAndUpdate({ _id: id, subjectId: existing.subjectId, updatedAt: existing.updatedAt, name: existing.name, examDate: existing.examDate, totalMarks: existing.totalMarks, passingMarks: existing.passingMarks }, { $set: changes }, { new: true, session }).lean().exec();
   },
 
   // Delete examination
-  async deleteById(id: string) {
-    return Exam.findByIdAndDelete(id)
+  async deleteById(id: string, session?: ClientSession) {
+    return Exam.findByIdAndDelete(id).session(session ?? null)
       .lean()
       .exec();
   },
