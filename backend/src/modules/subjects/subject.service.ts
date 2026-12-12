@@ -1,6 +1,11 @@
+import mongoose, { type ClientSession } from 'mongoose';
+import { auditLogService } from '../audit-logs/audit-log.service.js';
+import type { AuditEventInput } from '../audit-logs/audit-log.types.js';
+import type { AuthUser } from '../auth/auth.types.js';
+import { UserRole } from '../../constants/roles.js';
 import { subjectRepository } from './subject.repository.js';
 
-import { courseRepository } from '../courses/course.repository.js';
+import { Course } from '../courses/course.model.js';
 
 import { CourseStatus } from '../courses/course.types.js';
 
@@ -16,12 +21,31 @@ import type {
   SubjectQueryInput,
 } from './subject.validation.js';
 
+export type SubjectAuditContext = { actor: AuthUser; requestId: string | null };
+type SubjectAction = 'SUBJECT_CREATED' | 'SUBJECT_UPDATED' | 'SUBJECT_DELETED';
+const fields = ['name', 'description', 'credits'] as const;
+async function mutate<T>(ctx: SubjectAuditContext, action: SubjectAction, id: string | null, work: (session: ClientSession) => Promise<T>): Promise<T> {
+  if (ctx.actor.role !== UserRole.ADMIN) throw new ApiError(403, 'Access denied');
+  const session = await mongoose.startSession();
+  try {
+    return await session.withTransaction(() => work(session));
+  } catch (error) {
+    if (error instanceof ApiError && [400, 404, 409].includes(error.statusCode)) {
+      await auditLogService.recordBestEffort({ actorId: ctx.actor.id, actorRole: ctx.actor.role, requestId: ctx.requestId, action, resourceType: 'SUBJECT', resourceId: id, outcome: 'FAILURE', severity: 'WARNING', reasonCode: 'OPERATION_REJECTED' });
+    }
+    throw error;
+  } finally { await session.endSession(); }
+}
+async function record(ctx: SubjectAuditContext, action: SubjectAction, id: string, session: ClientSession, metadata?: AuditEventInput['metadata']) {
+  await auditLogService.record({ actorId: ctx.actor.id, actorRole: ctx.actor.role, requestId: ctx.requestId, action, resourceType: 'SUBJECT', resourceId: id, outcome: 'SUCCESS', severity: action === 'SUBJECT_DELETED' ? 'HIGH' : 'INFO', ...(metadata ? { metadata } : {}) }, session);
+}
+
 // Validate course relationship
 const validateCourse = async (
-  courseId: string
+  courseId: string, session: ClientSession
 ): Promise<void> => {
   const course =
-    await courseRepository.findById(courseId);
+    await Course.findById(courseId).session(session).select('status').lean().exec();
 
   if (!course) {
     throw new ApiError(
@@ -40,15 +64,16 @@ const validateCourse = async (
 
 export const subjectService = {
   // Create subject
-  async createSubject(data: CreateSubjectInput) {
+  async createSubject(data: CreateSubjectInput, ctx: SubjectAuditContext) {
+    return mutate(ctx, 'SUBJECT_CREATED', null, async session => {
     // Validate course relationship
-    await validateCourse(data.courseId);
+    await validateCourse(data.courseId, session);
 
     // Check duplicate subject code within course
     const existingSubject =
       await subjectRepository.findByCourseAndCode(
         data.courseId,
-        data.subjectCode
+        data.subjectCode, session
       );
 
     if (existingSubject) {
@@ -58,7 +83,10 @@ export const subjectService = {
       );
     }
 
-    return subjectRepository.create(data);
+    const created = await subjectRepository.create(data, session);
+    await record(ctx, 'SUBJECT_CREATED', created._id.toString(), session);
+    return created;
+    });
   },
 
   // Get all subjects
@@ -84,10 +112,11 @@ export const subjectService = {
   // Update subject
   async updateSubject(
     id: string,
-    data: UpdateSubjectInput
+    data: UpdateSubjectInput, ctx: SubjectAuditContext
   ) {
+    return mutate(ctx, 'SUBJECT_UPDATED', id, async session => {
     const subject =
-      await subjectRepository.findById(id);
+      await subjectRepository.findById(id, session);
 
     if (!subject) {
       throw new ApiError(
@@ -96,10 +125,12 @@ export const subjectService = {
       );
     }
 
+    const changedFields = fields.filter(field => data[field] !== undefined && data[field] !== subject[field]);
+    if (!changedFields.length) return subject;
     const updatedSubject =
       await subjectRepository.updateById(
         id,
-        data
+        data, session
       );
 
     if (!updatedSubject) {
@@ -109,13 +140,16 @@ export const subjectService = {
       );
     }
 
+    await record(ctx, 'SUBJECT_UPDATED', id, session, { changedFields });
     return updatedSubject;
+    });
   },
 
   // Delete subject
-  async deleteSubject(id: string) {
+  async deleteSubject(id: string, ctx: SubjectAuditContext) {
+    return mutate(ctx, 'SUBJECT_DELETED', id, async session => {
     const subject =
-      await subjectRepository.findById(id);
+      await subjectRepository.findById(id, session);
 
     if (!subject) {
       throw new ApiError(
@@ -125,16 +159,8 @@ export const subjectService = {
     }
 
     // Check dependent records
-    const [attendance, exam] =
-      await Promise.all([
-        Attendance.exists({
-          subjectId: id,
-        }),
-
-        Exam.exists({
-          subjectId: id,
-        }),
-      ]);
+    const attendance = await Attendance.exists({ subjectId: id }).session(session);
+    const exam = await Exam.exists({ subjectId: id }).session(session);
 
     if (attendance) {
       throw new ApiError(
@@ -151,7 +177,7 @@ export const subjectService = {
     }
 
     const deletedSubject =
-      await subjectRepository.deleteById(id);
+      await subjectRepository.deleteById(id, session);
 
     if (!deletedSubject) {
       throw new ApiError(
@@ -160,6 +186,8 @@ export const subjectService = {
       );
     }
 
+    await record(ctx, 'SUBJECT_DELETED', id, session);
     return deletedSubject;
+    });
   },
 };

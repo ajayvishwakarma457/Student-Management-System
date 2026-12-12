@@ -1,4 +1,6 @@
-import type { RequestHandler } from 'express';
+import { ApiError } from '../../utils/api-error.js';
+import type { SubjectAuditContext } from './subject.service.js';
+import type { Request, RequestHandler } from 'express';
 
 import { subjectService } from './subject.service.js';
 
@@ -10,6 +12,12 @@ import type {
   SubjectQueryInput,
 } from './subject.validation.js';
 
+function auditContext(req: Request): SubjectAuditContext {
+  if (!req.user) throw new ApiError(401, 'Authentication required');
+  const requestId = typeof req.id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(req.id) ? req.id : null;
+  return { actor: req.user, requestId };
+}
+
 export const subjectController = {
   // Create subject
   createSubject: (async (req, res) => {
@@ -17,7 +25,7 @@ export const subjectController = {
       res.locals.validated.body as CreateSubjectInput;
 
     const subject =
-      await subjectService.createSubject(data);
+      await subjectService.createSubject(data, auditContext(req));
 
     req.log.info(
       { subjectId: subject._id },
@@ -76,7 +84,7 @@ export const subjectController = {
       res.locals.validated.body as UpdateSubjectInput;
 
     const subject =
-      await subjectService.updateSubject(id, data);
+      await subjectService.updateSubject(id, data, auditContext(req));
 
     req.log.info(
       { subjectId: id },
@@ -97,7 +105,7 @@ export const subjectController = {
     const { id } =
       res.locals.validated.params as { id: string };
 
-    await subjectService.deleteSubject(id);
+    await subjectService.deleteSubject(id, auditContext(req));
 
     req.log.info(
       { subjectId: id },

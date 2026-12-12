@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { ClientSession, FilterQuery } from 'mongoose';
 
 import { Subject } from './subject.model.js';
 
@@ -33,10 +33,11 @@ const escapeRegex = (value: string): string => {
 
 export const subjectRepository = {
   // Create subject
-  async create(data: CreateSubjectInput) {
-    const subject = await Subject.create(data);
+  async create(data: CreateSubjectInput, session?: ClientSession) {
+    const subject = new Subject(data);
+    await subject.save({ session });
 
-    await subject.populate(subjectPopulation);
+    await subject.populate({ ...subjectPopulation, options: { session }, populate: { ...subjectPopulation.populate, options: { session } } });
 
     return subject.toObject();
   },
@@ -111,9 +112,10 @@ export const subjectRepository = {
   },
 
   // Get subject by ID
-  async findById(id: string) {
+  async findById(id: string, session?: ClientSession) {
     return Subject.findById(id)
-      .populate(subjectPopulation)
+      .session(session ?? null)
+      .populate({ ...subjectPopulation, options: { session }, populate: { ...subjectPopulation.populate, options: { session } } })
       .lean()
       .exec();
   },
@@ -121,12 +123,14 @@ export const subjectRepository = {
   // Find subject by course and subject code
   async findByCourseAndCode(
     courseId: string,
-    subjectCode: string
+    subjectCode: string,
+    session?: ClientSession
   ) {
     return Subject.findOne({
       courseId,
       subjectCode: subjectCode.trim().toUpperCase(),
     })
+      .session(session ?? null)
       .lean()
       .exec();
   },
@@ -134,24 +138,31 @@ export const subjectRepository = {
   // Update subject
   async updateById(
     id: string,
-    data: UpdateSubjectInput
+    data: UpdateSubjectInput,
+    session?: ClientSession
   ) {
     return Subject.findByIdAndUpdate(
       id,
-      { $set: data },
+      { $set: {
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+        ...(data.credits !== undefined ? { credits: data.credits } : {}),
+      } },
       {
         new: true,
         runValidators: true,
+        session,
       }
     )
-      .populate(subjectPopulation)
+      .populate({ ...subjectPopulation, options: { session }, populate: { ...subjectPopulation.populate, options: { session } } })
       .lean()
       .exec();
   },
 
   // Delete subject
-  async deleteById(id: string) {
+  async deleteById(id: string, session?: ClientSession) {
     return Subject.findByIdAndDelete(id)
+      .session(session ?? null)
       .lean()
       .exec();
   },
