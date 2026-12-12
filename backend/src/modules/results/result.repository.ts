@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 
 import type {
+  ClientSession,
   FilterQuery,
   PipelineStage,
 } from 'mongoose';
@@ -87,10 +88,11 @@ interface ExamStatistics {
 export const resultRepository = {
   // All CRUD methods
 
-  async create(data: CreateResultData) {
-    const result = await Result.create(data);
+  async create(data: CreateResultData, session?: ClientSession) {
+    const result = new Result(data);
+    await result.save({ session });
 
-    await result.populate(resultPopulation);
+    await result.populate(resultPopulation.map(item => ({ ...item, options: { session }, ordered: true })));
 
     return result.toObject();
   },
@@ -142,16 +144,16 @@ export const resultRepository = {
     };
   },
 
-  async findById(id: string) {
-    return Result.findById(id)
-      .populate(resultPopulation)
+  async findById(id: string, session?: ClientSession) {
+    return Result.findById(id).session(session ?? null)
+      .populate(resultPopulation.map(item => ({ ...item, ordered: true })))
       .lean()
       .exec();
   },
 
   // Get raw result by ID
-async findRawById(id: string) {
-  return Result.findById(id)
+async findRawById(id: string, session?: ClientSession) {
+  return Result.findById(id).session(session ?? null)
     .lean()
     .exec();
 },
@@ -164,26 +166,25 @@ async findRawById(id: string) {
     return this.findAll({ ...query, examId });
   },
 
-  async findByStudentAndExam(studentId: string, examId: string) {
-    return Result.findOne({ studentId, examId })
-      .populate(resultPopulation)
+  async findByStudentAndExam(studentId: string, examId: string, session?: ClientSession) {
+    return Result.findOne({ studentId, examId }).session(session ?? null)
       .lean()
       .exec();
   },
 
-  async updateById(id: string, data: UpdateResultData) {
+  async updateById(id: string, data: UpdateResultData, session?: ClientSession) {
     return Result.findByIdAndUpdate(
       id,
-      { $set: data },
-      { new: true, runValidators: true }
+      { $set: Object.fromEntries(Object.entries(data).filter(([key, value]) => ['obtainedMarks', 'grade', 'status', 'remarks'].includes(key) && value !== undefined)) },
+      { new: true, runValidators: true, session }
     )
-      .populate(resultPopulation)
+      .populate(resultPopulation.map(item => ({ ...item, ordered: true })))
       .lean()
       .exec();
   },
 
-  async deleteById(id: string) {
-    return Result.findByIdAndDelete(id)
+  async deleteById(id: string, session?: ClientSession) {
+    return Result.findByIdAndDelete(id).session(session ?? null)
       .lean()
       .exec();
   },

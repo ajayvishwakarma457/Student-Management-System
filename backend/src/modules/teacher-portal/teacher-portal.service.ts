@@ -1,18 +1,13 @@
 import { ScopeDeniedError } from '../../utils/security-audit.js';
 import { resultService } from '../results/result.service.js';
-import { assertTeacherOwnsExam } from '../../utils/resource-ownership.js';
-import { calculateResult } from '../../utils/calculate-result.js';
 import type { ResultQueryInput, CreateResultInput, UpdateResultInput } from '../results/result.validation.js';
 import { examService } from '../exams/exam.service.js';
 import type { ExamQueryInput, CreateExamInput, UpdateExamInput } from '../exams/exam.validation.js';
-import { getTeacherSubjectIds, assertTeacherOwnsSubject } from '../../utils/resource-ownership.js';
-import { Enrollment } from '../enrollments/enrollment.model.js';
-import { EnrollmentStatus } from '../enrollments/enrollment.types.js';
+import { getTeacherSubjectIds } from '../../utils/resource-ownership.js';
 import { attendanceService } from '../attendance/attendance.service.js';
 import type { AttendanceQueryInput, CreateAttendanceInput, UpdateAttendanceInput } from '../attendance/attendance.validation.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { getTeacherByUserId, getTeacherCourseIds } from '../../utils/resource-ownership.js';
-import { ApiError } from '../../utils/api-error.js';
 import { teacherPortalRepository } from './teacher-portal.repository.js';
 import type { TeacherCourseQuery, TeacherSubjectQuery, TeacherStudentQuery, TeacherEnrollmentQuery } from './teacher-portal.types.js';
 
@@ -82,24 +77,10 @@ export const teacherPortalService = {
     }
     return teacherPortalRepository.findResults(ids, query);
   },
-  async createResult(user: AuthUser, data: CreateResultInput) {
-    const exam = await assertTeacherOwnsExam(user, data.examId);
-    const subject = await assertTeacherOwnsSubject(user, exam.subjectId.toString());
-    const enrollment = await Enrollment.exists({ studentId: data.studentId, courseId: subject.courseId, status: { $in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } });
-    if (!enrollment) throw new ScopeDeniedError();
-    return resultService.createResult(data);
+  async createResult(user: AuthUser, data: CreateResultInput, requestId: string | null) {
+    return resultService.createResult(data, { actor: user, requestId });
   },
-  async updateResult(user: AuthUser, id: string, data: UpdateResultInput) {
-    const ids = await teacherPortalRepository.findExamIds(await getTeacherSubjectIds(user));
-    const existing = await teacherPortalRepository.findResult(id, ids);
-    if (!existing) throw new ScopeDeniedError();
-    const exam = await assertTeacherOwnsExam(user, existing.examId.toString());
-    const changes = data.obtainedMarks === undefined ? data : (() => {
-      const calculated = calculateResult(data.obtainedMarks, exam.totalMarks, exam.passingMarks);
-      return { ...data, grade: calculated.grade, status: calculated.status };
-    })();
-    const updated = await teacherPortalRepository.updateResult(existing, ids, changes);
-    if (!updated) throw new ApiError(409, 'Result changed concurrently. Please retry.');
-    return updated;
+  async updateResult(user: AuthUser, id: string, data: UpdateResultInput, requestId: string | null) {
+    return resultService.updateResult(id, data, { actor: user, requestId });
   },
 };

@@ -1,3 +1,6 @@
+import type { Request } from 'express';
+import { ApiError } from '../../utils/api-error.js';
+import type { ResultAuditContext } from './result.service.js';
 import type { RequestHandler } from 'express';
 
 import { resultService } from './result.service.js';
@@ -11,6 +14,11 @@ import type {
   ReportCardQueryInput,
 } from './result.validation.js';
 
+function auditContext(req: Request): ResultAuditContext {
+  if (!req.user) throw new ApiError(401, 'Authentication required');
+  const requestId = typeof req.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.id) ? req.id : null;
+  return { actor: req.user, requestId };
+}
 export const resultController = {
   // Create result
   createResult: (async (req, res) => {
@@ -18,7 +26,7 @@ export const resultController = {
       .body as CreateResultInput;
 
     const result =
-      await resultService.createResult(data);
+      await resultService.createResult(data, auditContext(req));
 
     req.log.info(
       {
@@ -133,7 +141,7 @@ export const resultController = {
       .body as UpdateResultInput;
 
     const result =
-      await resultService.updateResult(id, data);
+      await resultService.updateResult(id, data, auditContext(req));
 
     req.log.info(
       {
@@ -158,7 +166,7 @@ export const resultController = {
       id: string;
     };
 
-    await resultService.deleteResult(id);
+    await resultService.deleteResult(id, auditContext(req));
 
     req.log.info(
       {

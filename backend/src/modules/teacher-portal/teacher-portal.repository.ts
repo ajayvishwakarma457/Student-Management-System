@@ -1,6 +1,5 @@
 import { Result } from '../results/result.model.js';
-import type { IResult } from '../results/result.types.js';
-import type { ResultQueryInput, UpdateResultInput } from '../results/result.validation.js';
+import type { ResultQueryInput } from '../results/result.validation.js';
 import { Exam } from '../exams/exam.model.js';
 import type { ExamQueryInput } from '../exams/exam.validation.js';
 import { Attendance } from '../attendance/attendance.model.js';
@@ -115,11 +114,5 @@ export const teacherPortalRepository = {
       Result.countDocuments(filter).exec(),
     ]);
     return { results, pagination: pagination(page, limit, total) };
-  },
-  findResult(id: string, examIds: Types.ObjectId[]) {
-    return Result.findOne({ _id: id, examId: { $in: examIds } }).lean().exec();
-  },
-  updateResult(existing: IResult, examIds: Types.ObjectId[], data: UpdateResultInput & Partial<Pick<IResult, 'grade' | 'status'>>) {
-    return Result.findOneAndUpdate({ _id: existing._id, examId: { $in: examIds }, updatedAt: existing.updatedAt, obtainedMarks: existing.obtainedMarks, grade: existing.grade, status: existing.status, remarks: existing.remarks ?? { $exists: false } }, { $set: data }, { new: true, runValidators: true }).lean().exec();
   },
 };

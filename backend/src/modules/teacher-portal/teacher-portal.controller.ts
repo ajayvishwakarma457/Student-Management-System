@@ -65,12 +65,12 @@ export const teacherPortalController = {
     send(res, await teacherPortalService.getResults(actor(req), resultQuerySchema.parse(req.query)));
   },
   async createResult(req: Request, res: Response) {
-    const data = await teacherPortalService.createResult(actor(req), createResultSchema.parse(req.body));
+    const data = await teacherPortalService.createResult(actor(req), createResultSchema.parse(req.body), requestId(req));
     res.setHeader('Cache-Control', 'no-store');
     res.status(201).json({ success: true, message: 'Result created successfully', data });
   },
   async updateResult(req: Request, res: Response) {
     const { id } = resultIdSchema.parse(req.params);
-    send(res, await teacherPortalService.updateResult(actor(req), id, updateResultSchema.parse(req.body)));
+    send(res, await teacherPortalService.updateResult(actor(req), id, updateResultSchema.parse(req.body), requestId(req)));
   },
 };

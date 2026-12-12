@@ -1,3 +1,11 @@
+import mongoose, { type ClientSession } from 'mongoose';
+import { UserRole } from '../../constants/roles.js';
+import type { AuthUser } from '../auth/auth.types.js';
+import { Teacher } from '../teachers/teacher.model.js';
+import { TeacherStatus } from '../teachers/teacher.types.js';
+import { ScopeDeniedError } from '../../utils/security-audit.js';
+import { auditLogService } from '../audit-logs/audit-log.service.js';
+import type { AuditEventInput } from '../audit-logs/audit-log.types.js';
 import { resultRepository } from './result.repository.js';
 
 import { Student } from '../students/student.model.js';
@@ -5,7 +13,7 @@ import { Exam } from '../exams/exam.model.js';
 import { Subject } from '../subjects/subject.model.js';
 import { Course } from '../courses/course.model.js';
 
-import { enrollmentRepository } from '../enrollments/enrollment.repository.js';
+import { Enrollment } from '../enrollments/enrollment.model.js';
 
 import { StudentStatus } from '../students/student.types.js';
 import { EnrollmentStatus } from '../enrollments/enrollment.types.js';
@@ -19,6 +27,36 @@ import type {
   ResultQueryInput,
   ReportCardQueryInput,
 } from './result.validation.js';
+
+export type ResultAuditContext = { actor: AuthUser; requestId: string | null };
+type ResultAction = 'RESULT_CREATED' | 'RESULT_UPDATED' | 'RESULT_DELETED';
+async function mutate<T>(ctx: ResultAuditContext, action: ResultAction, id: string | null, work: (session: ClientSession) => Promise<T>): Promise<T> {
+  if (ctx.actor.role !== UserRole.ADMIN && (ctx.actor.role !== UserRole.TEACHER || action === 'RESULT_DELETED')) throw new ApiError(403, 'Access denied');
+  const session = await mongoose.startSession();
+  try { return await session.withTransaction(() => work(session)); }
+  catch (error) {
+    if (error instanceof ApiError && !(error instanceof ScopeDeniedError) && [400, 404, 409].includes(error.statusCode)) {
+      await auditLogService.recordBestEffort({ actorId: ctx.actor.id, actorRole: ctx.actor.role, requestId: ctx.requestId, action, resourceType: 'RESULT', resourceId: id, outcome: 'FAILURE', severity: 'WARNING', reasonCode: 'OPERATION_REJECTED' });
+    }
+    throw error;
+  } finally { await session.endSession(); }
+}
+async function record(ctx: ResultAuditContext, action: ResultAction, id: string, session: ClientSession, metadata?: AuditEventInput['metadata']) {
+  await auditLogService.record({ actorId: ctx.actor.id, actorRole: ctx.actor.role, requestId: ctx.requestId, action, resourceType: 'RESULT', resourceId: id, outcome: 'SUCCESS', severity: action === 'RESULT_CREATED' ? 'INFO' : 'HIGH', ...(metadata ? { metadata } : {}) }, session);
+}
+async function assertScope(ctx: ResultAuditContext, examId: string, session: ClientSession) {
+  if (ctx.actor.role === UserRole.ADMIN) return;
+  const teacher = await Teacher.findOne({ userId: ctx.actor.id, status: TeacherStatus.ACTIVE }).session(session).lean().exec();
+  if (!teacher) throw new ApiError(403, 'Active teacher profile required');
+  const exam = await Exam.findById(examId).session(session).lean().exec();
+  const subject = exam && await Subject.findById(exam.subjectId).session(session).lean().exec();
+  if (!subject || !await Course.exists({ _id: subject.courseId, teacherId: teacher._id }).session(session).exec()) throw new ScopeDeniedError();
+}
+// Force a real write on the same exam document that exam update/delete writes.
+async function guardExam(examId: string, session: ClientSession) {
+  const result = await Exam.collection.updateOne({ _id: new mongoose.Types.ObjectId(examId) }, { $inc: { resultMutationVersion: 1 } }, { session });
+  if (!result.matchedCount) throw new ApiError(404, 'Exam not found');
+}
 
 // Convert timestamp to institution calendar date
 const getInstitutionDate = (date: Date): string => {
@@ -47,14 +85,10 @@ const getInstitutionDate = (date: Date): string => {
 // Validate student and examination eligibility
 const validateResultEligibility = async (
   studentId: string,
-  examId: string
+  examId: string, session: ClientSession, ctx: ResultAuditContext
 ) => {
-  const [student, exam] = await Promise.all([
-    Student.findById(studentId).lean().exec(),
-
-    Exam.findById(examId).lean().exec(),
-  ]);
-
+  const student = await Student.findById(studentId).session(session).lean().exec();
+  const exam = await Exam.findById(examId).session(session).lean().exec();
   if (!student) {
     throw new ApiError(
       404,
@@ -86,7 +120,7 @@ const validateResultEligibility = async (
 
   const subject = await Subject.findById(
     exam.subjectId
-  )
+  ).session(session)
     .lean()
     .exec();
 
@@ -99,17 +133,9 @@ const validateResultEligibility = async (
 
   const courseId = subject.courseId.toString();
 
-  const [course, enrollment] = await Promise.all([
-    Course.findById(courseId)
-      .lean()
-      .exec(),
-
-    enrollmentRepository.findByStudentAndCourse(
-      studentId,
-      courseId
-    ),
-  ]);
-
+  const course = await Course.findById(courseId).session(session).lean().exec();
+  const enrollment = await Enrollment.findOne({ studentId, courseId }).session(session).lean().exec();
+  if (ctx.actor.role === UserRole.TEACHER && (!enrollment || ![EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED].includes(enrollment.status))) throw new ScopeDeniedError();
   if (!course) {
     throw new ApiError(
       404,
@@ -156,37 +182,16 @@ const validateResultEligibility = async (
 
 export const resultService = {
   // Create result
-  async createResult(data: CreateResultInput) {
-    const exam = await validateResultEligibility(
-      data.studentId,
-      data.examId
-    );
-
-    // Prevent duplicate student-exam results
-    const existingResult =
-      await resultRepository.findByStudentAndExam(
-        data.studentId,
-        data.examId
-      );
-
-    if (existingResult) {
-      throw new ApiError(
-        409,
-        'Result already exists for this student and exam'
-      );
-    }
-
-    // Validate marks and calculate grade/status
-    const calculated = calculateResult(
-      data.obtainedMarks,
-      exam.totalMarks,
-      exam.passingMarks
-    );
-
-    return resultRepository.create({
-      ...data,
-      grade: calculated.grade,
-      status: calculated.status,
+  async createResult(data: CreateResultInput, ctx: ResultAuditContext) {
+    return mutate(ctx, 'RESULT_CREATED', null, async session => {
+      await assertScope(ctx, data.examId, session);
+      await guardExam(data.examId, session);
+      const exam = await validateResultEligibility(data.studentId, data.examId, session, ctx);
+      if (await resultRepository.findByStudentAndExam(data.studentId, data.examId, session)) throw new ApiError(409, 'Result already exists for this student and exam');
+      const calculated = calculateResult(data.obtainedMarks, exam.totalMarks, exam.passingMarks);
+      const result = await resultRepository.create({ ...data, grade: calculated.grade, status: calculated.status }, session);
+      await record(ctx, 'RESULT_CREATED', result._id.toString(), session);
+      return result;
     });
   },
 
@@ -255,83 +260,41 @@ export const resultService = {
   },
 
   // Update result
-  async updateResult(
-    id: string,
-    data: UpdateResultInput
-  ) {
-    const existingResult =
-      await resultRepository.findRawById(id);
-
-    if (!existingResult) {
-      throw new ApiError(
-        404,
-        'Result not found'
-      );
-    }
-
-    // Recalculate only when marks are supplied
-    if (data.obtainedMarks !== undefined) {
-      const exam = await Exam.findById(
-        existingResult.examId
-      )
-        .lean()
-        .exec();
-
-      if (!exam) {
-        throw new ApiError(
-          404,
-          'Associated exam not found'
-        );
+  async updateResult(id: string, data: UpdateResultInput, ctx: ResultAuditContext) {
+    return mutate(ctx, 'RESULT_UPDATED', id, async session => {
+      const existing = await resultRepository.findRawById(id, session);
+      if (!existing) {
+        if (ctx.actor.role === UserRole.TEACHER) throw new ScopeDeniedError();
+        throw new ApiError(404, 'Result not found');
       }
-
-      const calculated = calculateResult(
-        data.obtainedMarks,
-        exam.totalMarks,
-        exam.passingMarks
-      );
-
-      const updatedResult =
-        await resultRepository.updateById(id, {
-          ...data,
-          grade: calculated.grade,
-          status: calculated.status,
-        });
-
-      if (!updatedResult) {
-        throw new ApiError(
-          404,
-          'Result not found'
-        );
+      await assertScope(ctx, existing.examId.toString(), session);
+      const changes: UpdateResultInput & Partial<Pick<import('./result.types.js').IResult, 'grade' | 'status'>> = { ...data, ...(data.obtainedMarks !== undefined ? await (async () => {
+        await guardExam(existing.examId.toString(), session);
+        const exam = await Exam.findById(existing.examId).session(session).lean().exec();
+        if (!exam) throw new ApiError(404, 'Associated exam not found');
+        const { grade, status } = calculateResult(data.obtainedMarks!, exam.totalMarks, exam.passingMarks);
+        return { grade, status };
+      })() : {}) };
+      const fields = ['obtainedMarks', 'grade', 'status', 'remarks'] as const;
+      const changedFields = fields.filter(key => changes[key] !== undefined && changes[key] !== existing[key]);
+      if (changedFields.length) {
+        const updated = await resultRepository.updateById(id, changes, session);
+        if (!updated) throw new ApiError(409, 'Result changed concurrently. Please retry.');
+        await record(ctx, 'RESULT_UPDATED', id, session, { changedFields });
       }
-
-      return updatedResult;
-    }
-
-    // Remarks-only update
-    const updatedResult =
-      await resultRepository.updateById(id, data);
-
-    if (!updatedResult) {
-      throw new ApiError(
-        404,
-        'Result not found'
-      );
-    }
-
-    return updatedResult;
+      const result = ctx.actor.role === UserRole.TEACHER ? await resultRepository.findRawById(id, session) : await resultRepository.findById(id, session);
+      if (!result) throw new ApiError(409, 'Result changed concurrently. Please retry.');
+      return result;
+    });
   },
-
-  // Delete result
-  async deleteResult(id: string): Promise<void> {
-    const deletedResult =
-      await resultRepository.deleteById(id);
-
-    if (!deletedResult) {
-      throw new ApiError(
-        404,
-        'Result not found'
-      );
-    }
+  async deleteResult(id: string, ctx: ResultAuditContext): Promise<void> {
+    await mutate(ctx, 'RESULT_DELETED', id, async session => {
+      const existing = await resultRepository.findRawById(id, session);
+      if (!existing) throw new ApiError(404, 'Result not found');
+      await guardExam(existing.examId.toString(), session);
+      if (!await resultRepository.deleteById(id, session)) throw new ApiError(409, 'Result changed concurrently. Please retry.');
+      await record(ctx, 'RESULT_DELETED', id, session);
+    });
   },
 
   // Generate student report card
