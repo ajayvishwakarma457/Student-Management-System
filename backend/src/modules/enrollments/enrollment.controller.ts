@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 
-import { enrollmentService } from './enrollment.service.js';
+import { enrollmentService, type EnrollmentAuditContext } from './enrollment.service.js';
 
 import { ApiResponse } from '../../utils/api-response.js';
 
@@ -10,6 +10,12 @@ import type {
   EnrollmentQueryInput,
 } from './enrollment.validation.js';
 
+import type { Request } from 'express';
+import { ApiError } from '../../utils/api-error.js';
+function auditContext(req: Request): EnrollmentAuditContext {
+  if (!req.user) throw new ApiError(401, 'Authentication required');
+  return { actor: req.user, requestId: typeof req.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.id) ? req.id : null };
+}
 export const enrollmentController = {
   // Create enrollment
   createEnrollment: (async (req, res) => {
@@ -17,7 +23,7 @@ export const enrollmentController = {
       .body as CreateEnrollmentInput;
 
     const enrollment =
-      await enrollmentService.createEnrollment(data);
+      await enrollmentService.createEnrollment(data, auditContext(req));
 
     req.log.info(
       {
@@ -134,7 +140,7 @@ export const enrollmentController = {
     const enrollment =
       await enrollmentService.updateEnrollment(
         id,
-        data
+        data, auditContext(req)
       );
 
     req.log.info(
@@ -160,7 +166,7 @@ export const enrollmentController = {
       id: string;
     };
 
-    await enrollmentService.deleteEnrollment(id);
+    await enrollmentService.deleteEnrollment(id, auditContext(req));
 
     req.log.info(
       {

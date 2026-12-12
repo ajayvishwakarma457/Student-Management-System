@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { FilterQuery, ClientSession } from 'mongoose';
 
 import { Enrollment } from './enrollment.model.js';
 
@@ -33,10 +33,13 @@ const enrollmentPopulation = [
 
 export const enrollmentRepository = {
   // Create enrollment
-  async create(data: CreateEnrollmentInput) {
-    const enrollment = await Enrollment.create(data);
+  async create(data: CreateEnrollmentInput, session?: ClientSession) {
+    const enrollment = new Enrollment(data);
+    await enrollment.save({ session });
 
-    await enrollment.populate(enrollmentPopulation);
+    for (const population of enrollmentPopulation) {
+      await enrollment.populate({ ...population, options: { session } });
+    }
 
     return enrollment.toObject();
   },
@@ -109,22 +112,24 @@ export const enrollmentRepository = {
   },
 
   // Get enrollment by ID
-  async findById(id: string) {
-    return Enrollment.findById(id)
-      .populate(enrollmentPopulation)
-      .lean()
-      .exec();
+  async findById(id: string, session?: ClientSession) {
+    const query = Enrollment.findById(id).session(session ?? null);
+    if (!session) return query.populate(enrollmentPopulation).lean().exec();
+    const doc = await query.exec();
+    if (!doc) return null;
+    for (const pop of enrollmentPopulation) await doc.populate({ ...pop, options: { session } });
+    return doc.toObject();
   },
 
   // Find enrollment by student and course
   async findByStudentAndCourse(
     studentId: string,
-    courseId: string
+    courseId: string, session?: ClientSession
   ) {
     return Enrollment.findOne({
       studentId,
       courseId,
-    })
+    }).session(session ?? null)
       .lean()
       .exec();
   },
@@ -155,9 +160,9 @@ export const enrollmentRepository = {
   async updateStatus(
     id: string,
     expectedStatus: EnrollmentStatus,
-    newStatus: EnrollmentStatus
+    newStatus: EnrollmentStatus, session?: ClientSession
   ) {
-    return Enrollment.findOneAndUpdate(
+    const doc = await Enrollment.findOneAndUpdate(
       {
         _id: id,
         status: expectedStatus,
@@ -169,12 +174,13 @@ export const enrollmentRepository = {
       },
       {
         new: true,
-        runValidators: true,
+        runValidators: true, session,
       }
     )
-      .populate(enrollmentPopulation)
-      .lean()
       .exec();
+    if (!doc) return null;
+    for (const pop of enrollmentPopulation) await doc.populate({ ...pop, options: { session } });
+    return doc.toObject();
   },
 
   // Delete enrollment
@@ -185,10 +191,10 @@ export const enrollmentRepository = {
   },
 
   // Check enrollment existence
-  async existsById(id: string): Promise<boolean> {
+  async existsById(id: string, session?: ClientSession): Promise<boolean> {
     const enrollment = await Enrollment.exists({
       _id: id,
-    });
+    }).session(session ?? null).exec();
 
     return Boolean(enrollment);
   },

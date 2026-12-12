@@ -1,3 +1,8 @@
+import mongoose, { type ClientSession } from 'mongoose';
+import { auditLogService } from '../audit-logs/audit-log.service.js';
+import type { AuditEventInput } from '../audit-logs/audit-log.types.js';
+import type { AuthUser } from '../auth/auth.types.js';
+import { UserRole } from '../../constants/roles.js';
 import { enrollmentRepository } from './enrollment.repository.js';
 
 import { studentRepository } from '../students/student.repository.js';
@@ -7,6 +12,8 @@ import { StudentStatus } from '../students/student.types.js';
 import { CourseStatus } from '../courses/course.types.js';
 import { EnrollmentStatus } from './enrollment.types.js';
 
+import { Student } from '../students/student.model.js';
+import { Course } from '../courses/course.model.js';
 import { Enrollment } from './enrollment.model.js';
 import { Subject } from '../subjects/subject.model.js';
 import { Attendance } from '../attendance/attendance.model.js';
@@ -21,15 +28,31 @@ import type {
   EnrollmentQueryInput,
 } from './enrollment.validation.js';
 
+export type EnrollmentAuditContext = { actor: AuthUser; requestId: string | null };
+type EnrollmentAction = 'ENROLLMENT_CREATED' | 'ENROLLMENT_UPDATED' | 'ENROLLMENT_DELETED';
+async function mutate<T>(ctx: EnrollmentAuditContext, action: EnrollmentAction, id: string | null, work: (session: ClientSession) => Promise<T>): Promise<T> {
+  if (ctx.actor.role !== UserRole.ADMIN) throw new ApiError(403, 'Access denied');
+  const session = await mongoose.startSession();
+  try {
+    return await session.withTransaction(() => work(session));
+  } catch (error) {
+    if (error instanceof ApiError && [400, 404, 409].includes(error.statusCode)) {
+      await auditLogService.recordBestEffort({ actorId: ctx.actor.id, actorRole: ctx.actor.role, requestId: ctx.requestId, action, resourceType: 'ENROLLMENT', resourceId: id, outcome: 'FAILURE', severity: 'WARNING', reasonCode: 'OPERATION_REJECTED' });
+    }
+    throw error;
+  } finally { await session.endSession(); }
+}
+async function record(ctx: EnrollmentAuditContext, action: EnrollmentAction, id: string, session: ClientSession, metadata?: AuditEventInput['metadata']) {
+  await auditLogService.record({ actorId: ctx.actor.id, actorRole: ctx.actor.role, requestId: ctx.requestId, action, resourceType: 'ENROLLMENT', resourceId: id, outcome: 'SUCCESS', severity: action === 'ENROLLMENT_DELETED' ? 'HIGH' : 'INFO', ...(metadata ? { metadata } : {}) }, session);
+}
+
 // Validate student and course eligibility
 const validateEligibility = async (
   studentId: string,
-  courseId: string
+  courseId: string, session: ClientSession
 ): Promise<void> => {
-  const [student, course] = await Promise.all([
-    studentRepository.findById(studentId),
-    courseRepository.findById(courseId),
-  ]);
+  const student = await Student.findById(studentId).session(session).select("status").lean().exec();
+  const course = await Course.findById(courseId).session(session).select("status").lean().exec();
 
   if (!student) {
     throw new ApiError(404, 'Student not found');
@@ -57,13 +80,13 @@ const validateEligibility = async (
 // Check dependent academic records
 const validateDeletion = async (
   studentId: string,
-  courseId: string
+  courseId: string, session: ClientSession
 ): Promise<void> => {
   // Find subjects belonging to this course
   const subjects = await Subject.find({
     courseId,
   })
-    .select('_id')
+    .session(session).select('_id')
     .lean()
     .exec();
 
@@ -72,19 +95,8 @@ const validateDeletion = async (
   );
 
   // Check attendance and retrieve course exams
-  const [attendance, exams] = await Promise.all([
-    Attendance.exists({
-      studentId,
-      subjectId: { $in: subjectIds },
-    }),
-
-    Exam.find({
-      subjectId: { $in: subjectIds },
-    })
-      .select('_id')
-      .lean()
-      .exec(),
-  ]);
+  const attendance = await Attendance.exists({ studentId, subjectId: { $in: subjectIds } }).session(session).exec();
+  const exams = await Exam.find({ subjectId: { $in: subjectIds } }).session(session).select('_id').lean().exec();
 
   if (attendance) {
     throw new ApiError(
@@ -99,7 +111,7 @@ const validateDeletion = async (
   const result = await Result.exists({
     studentId,
     examId: { $in: examIds },
-  });
+  }).session(session).exec();
 
   if (result) {
     throw new ApiError(
@@ -112,17 +124,18 @@ const validateDeletion = async (
 export const enrollmentService = {
   // Create enrollment
   async createEnrollment(
-    data: CreateEnrollmentInput
+    data: CreateEnrollmentInput, ctx: EnrollmentAuditContext
   ) {
+    return mutate(ctx, "ENROLLMENT_CREATED", null, async session => {
     await validateEligibility(
       data.studentId,
-      data.courseId
+      data.courseId, session
     );
 
     const existingEnrollment =
       await enrollmentRepository.findByStudentAndCourse(
         data.studentId,
-        data.courseId
+        data.courseId, session
       );
 
     if (existingEnrollment) {
@@ -132,7 +145,10 @@ export const enrollmentService = {
       );
     }
 
-    return enrollmentRepository.create(data);
+    const created = await enrollmentRepository.create(data, session);
+    await record(ctx, "ENROLLMENT_CREATED", created._id.toString(), session);
+    return created;
+    });
   },
 
   // Get all enrollments
@@ -196,10 +212,11 @@ export const enrollmentService = {
   // Update enrollment status
   async updateEnrollment(
     id: string,
-    data: UpdateEnrollmentInput
+    data: UpdateEnrollmentInput, ctx: EnrollmentAuditContext
   ) {
+    return mutate(ctx, "ENROLLMENT_UPDATED", id, async session => {
     const enrollment =
-      await enrollmentRepository.findById(id);
+      await enrollmentRepository.findById(id, session);
 
     if (!enrollment) {
       throw new ApiError(
@@ -228,12 +245,12 @@ export const enrollmentService = {
       await enrollmentRepository.updateStatus(
         id,
         enrollment.status,
-        data.status
+        data.status, session
       );
 
     if (!updatedEnrollment) {
       const exists =
-        await enrollmentRepository.existsById(id);
+        await enrollmentRepository.existsById(id, session);
 
       if (!exists) {
         throw new ApiError(
@@ -248,13 +265,16 @@ export const enrollmentService = {
       );
     }
 
+    await record(ctx, "ENROLLMENT_UPDATED", id, session, { changedFields: ["status"] });
     return updatedEnrollment;
+    });
   },
 
   // Delete enrollment
-  async deleteEnrollment(id: string) {
+  async deleteEnrollment(id: string, ctx: EnrollmentAuditContext) {
+    return mutate(ctx, "ENROLLMENT_DELETED", id, async session => {
     // Retrieve raw references without population
-    const enrollment = await Enrollment.findById(id)
+    const enrollment = await Enrollment.findById(id).session(session)
       .lean()
       .exec();
 
@@ -277,7 +297,7 @@ export const enrollmentService = {
 
     await validateDeletion(
       enrollment.studentId.toString(),
-      enrollment.courseId.toString()
+      enrollment.courseId.toString(), session
     );
 
     // Prevent deletion if status changed concurrently
@@ -285,13 +305,13 @@ export const enrollmentService = {
       await Enrollment.findOneAndDelete({
         _id: id,
         status: enrollment.status,
-      })
+      }).session(session)
         .lean()
         .exec();
 
     if (!deletedEnrollment) {
       const exists =
-        await enrollmentRepository.existsById(id);
+        await enrollmentRepository.existsById(id, session);
 
       if (!exists) {
         throw new ApiError(
@@ -306,6 +326,8 @@ export const enrollmentService = {
       );
     }
 
+    await record(ctx, "ENROLLMENT_DELETED", id, session);
     return deletedEnrollment;
+    });
   },
 };
