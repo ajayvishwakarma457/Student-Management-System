@@ -17,3 +17,7 @@ export const auditEventSchema = z.object({
 export type AuditEventInput = z.input<typeof auditEventSchema>;
 export type AuditEvent = z.output<typeof auditEventSchema>;
 
+
+import type { auditListSchema, auditSummarySchema } from './audit-log.validation.js';
+export type AuditListQuery = z.infer<typeof auditListSchema>;
+export type AuditSummaryQuery = z.infer<typeof auditSummarySchema>;

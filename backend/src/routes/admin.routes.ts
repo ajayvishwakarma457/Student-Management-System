@@ -9,6 +9,7 @@ import enrollmentRoutes from '../modules/enrollments/enrollment.routes.js';
 import attendanceRoutes from '../modules/attendance/attendance.routes.js';
 import examRoutes from '../modules/exams/exam.routes.js';
 import resultRoutes from '../modules/results/result.routes.js';
+import auditLogRoutes from '../modules/audit-logs/audit-log.routes.js';
 import userRoutes from '../modules/users/user.routes.js';
 
 import { authenticate } from '../middleware/auth.middleware.js';
@@ -31,5 +32,7 @@ adminRouter.use('/attendance', attendanceRoutes);
 adminRouter.use('/exams', examRoutes);
 adminRouter.use('/results', resultRoutes);
 adminRouter.use('/users', userRoutes);
+
+adminRouter.use('/audit-logs', auditLogRoutes);
 
 export default adminRouter;
