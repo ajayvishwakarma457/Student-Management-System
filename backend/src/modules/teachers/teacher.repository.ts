@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { FilterQuery, ClientSession } from 'mongoose';
 
 import { Teacher } from './teacher.model.js';
 
@@ -21,10 +21,11 @@ const userFields = 'name email role isActive';
 
 export const teacherRepository = {
   // Create teacher
-  async create(data: CreateTeacherInput) {
-    const teacher = await Teacher.create(data);
+  async create(data: CreateTeacherInput, session?: ClientSession) {
+    const teacher = new Teacher(data);
+    await teacher.save({ session });
 
-    return teacher.populate('userId', userFields);
+    return teacher.populate({ path: 'userId', select: userFields, options: { session } });
   },
 
   // Get all teachers
@@ -107,34 +108,38 @@ export const teacherRepository = {
   },
 
   // Find teacher by ID
-  async findById(id: string) {
+  async findById(id: string, session?: ClientSession) {
     return Teacher.findById(id)
       .populate('userId', userFields)
+      .session(session ?? null)
       .lean()
       .exec();
   },
 
   // Find teacher by email
-  async findByEmail(email: string) {
+  async findByEmail(email: string, session?: ClientSession) {
     return Teacher.findOne({
       email: email.trim().toLowerCase(),
     })
+      .session(session ?? null)
       .lean()
       .exec();
   },
 
   // Find teacher by teacher code
-  async findByTeacherCode(teacherCode: string) {
+  async findByTeacherCode(teacherCode: string, session?: ClientSession) {
     return Teacher.findOne({
       teacherCode: teacherCode.trim().toUpperCase(),
     })
+      .session(session ?? null)
       .lean()
       .exec();
   },
 
   // Find teacher by user ID
-  async findByUserId(userId: string) {
+  async findByUserId(userId: string, session?: ClientSession) {
     return Teacher.findOne({ userId })
+      .session(session ?? null)
       .lean()
       .exec();
   },
@@ -142,24 +147,26 @@ export const teacherRepository = {
   // Update teacher
   async updateById(
     id: string,
-    data: UpdateTeacherInput
+    data: UpdateTeacherInput, session?: ClientSession
   ) {
     return Teacher.findByIdAndUpdate(
       id,
-      { $set: data },
+      { $set: Object.fromEntries((['firstName', 'lastName', 'email', 'phone', 'qualification', 'specialization', 'status'] as const).filter(key => data[key] !== undefined).map(key => [key, data[key]])) },
       {
         new: true,
         runValidators: true,
       }
     )
       .populate('userId', userFields)
+      .session(session ?? null)
       .lean()
       .exec();
   },
 
   // Delete teacher
-  async deleteById(id: string) {
+  async deleteById(id: string, session?: ClientSession) {
     return Teacher.findByIdAndDelete(id)
+      .session(session ?? null)
       .lean()
       .exec();
   },

@@ -1,3 +1,8 @@
+import mongoose, { type ClientSession } from 'mongoose';
+import { auditLogService } from '../audit-logs/audit-log.service.js';
+import type { AuditEventInput } from '../audit-logs/audit-log.types.js';
+import type { AuthUser } from '../auth/auth.types.js';
+
 import { teacherRepository } from './teacher.repository.js';
 
 import { ApiError } from '../../utils/api-error.js';
@@ -14,17 +19,32 @@ import type {
   TeacherQueryInput,
 } from './teacher.validation.js';
 
+export type TeacherAuditContext = { actor: AuthUser; requestId: string | null };
+const fields = ['firstName', 'lastName', 'email', 'phone', 'qualification', 'specialization', 'status'] as const;
+type TeacherAction = 'TEACHER_CREATED' | 'TEACHER_UPDATED' | 'TEACHER_DELETED';
+async function mutate<T>(ctx: TeacherAuditContext, action: TeacherAction, id: string | null, work: (session: ClientSession) => Promise<T>): Promise<T> {
+  if (ctx.actor.role !== UserRole.ADMIN) throw new ApiError(403, 'Access denied');
+  const session = await mongoose.startSession();
+  try {
+    return await session.withTransaction(() => work(session));
+  } catch (error) {
+    if (error instanceof ApiError && [400, 404, 409].includes(error.statusCode)) {
+      await auditLogService.recordBestEffort({ actorId: ctx.actor.id, actorRole: ctx.actor.role, requestId: ctx.requestId, action, resourceType: 'TEACHER', resourceId: id, outcome: 'FAILURE', severity: 'WARNING', reasonCode: 'OPERATION_REJECTED' });
+    }
+    throw error;
+  } finally { await session.endSession(); }
+}
+async function record(ctx: TeacherAuditContext, action: TeacherAction, id: string, session: ClientSession, metadata?: AuditEventInput['metadata']) {
+  await auditLogService.record({ actorId: ctx.actor.id, actorRole: ctx.actor.role, requestId: ctx.requestId, action, resourceType: 'TEACHER', resourceId: id, outcome: 'SUCCESS', severity: action === 'TEACHER_DELETED' ? 'HIGH' : 'INFO', ...(metadata ? { metadata } : {}) }, session);
+}
+
 export const teacherService = {
   // Create teacher
-  async createTeacher(data: CreateTeacherInput) {
+  async createTeacher(data: CreateTeacherInput, ctx: TeacherAuditContext) {
+    return mutate(ctx, 'TEACHER_CREATED', null, async session => {
     // Check duplicate email and teacher code
-    const [existingEmail, existingCode] =
-      await Promise.all([
-        teacherRepository.findByEmail(data.email),
-        teacherRepository.findByTeacherCode(
-          data.teacherCode
-        ),
-      ]);
+    const existingEmail = await teacherRepository.findByEmail(data.email, session);
+    const existingCode = await teacherRepository.findByTeacherCode(data.teacherCode, session);
 
     if (existingEmail) {
       throw new ApiError(
@@ -43,6 +63,7 @@ export const teacherService = {
     // Validate optional user account
     if (data.userId) {
       const user = await User.findById(data.userId)
+        .session(session)
         .select('role isActive')
         .lean()
         .exec();
@@ -71,7 +92,7 @@ export const teacherService = {
       // Prevent duplicate user association
       const linkedTeacher =
         await teacherRepository.findByUserId(
-          data.userId
+          data.userId, session
         );
 
       if (linkedTeacher) {
@@ -82,7 +103,10 @@ export const teacherService = {
       }
     }
 
-    return teacherRepository.create(data);
+    const created = await teacherRepository.create(data, session);
+    await record(ctx, 'TEACHER_CREATED', created._id.toString(), session);
+    return created;
+    });
   },
 
   // Get all teachers
@@ -108,10 +132,11 @@ export const teacherService = {
   // Update teacher
   async updateTeacher(
     id: string,
-    data: UpdateTeacherInput
+    data: UpdateTeacherInput, ctx: TeacherAuditContext
   ) {
+    return mutate(ctx, 'TEACHER_UPDATED', id, async session => {
     const teacher =
-      await teacherRepository.findById(id);
+      await teacherRepository.findById(id, session);
 
     if (!teacher) {
       throw new ApiError(
@@ -124,7 +149,7 @@ export const teacherService = {
     if (data.email && data.email !== teacher.email) {
       const existingTeacher =
         await teacherRepository.findByEmail(
-          data.email
+          data.email, session
         );
 
       if (
@@ -139,10 +164,12 @@ export const teacherService = {
       }
     }
 
+    const changedFields = fields.filter(key => data[key] !== undefined && data[key] !== teacher[key]);
+    if (!changedFields.length) return teacher;
     const updatedTeacher =
       await teacherRepository.updateById(
         id,
-        data
+        data, session
       );
 
     if (!updatedTeacher) {
@@ -152,13 +179,16 @@ export const teacherService = {
       );
     }
 
+    await record(ctx, 'TEACHER_UPDATED', updatedTeacher._id.toString(), session, { changedFields });
     return updatedTeacher;
+    });
   },
 
   // Delete teacher
-  async deleteTeacher(id: string) {
+  async deleteTeacher(id: string, ctx: TeacherAuditContext) {
+    return mutate(ctx, 'TEACHER_DELETED', id, async session => {
     const teacher =
-      await teacherRepository.findById(id);
+      await teacherRepository.findById(id, session);
 
     if (!teacher) {
       throw new ApiError(
@@ -170,7 +200,7 @@ export const teacherService = {
     // Check assigned courses
     const assignedCourse = await Course.exists({
       teacherId: id,
-    });
+    }).session(session).exec();
 
     if (assignedCourse) {
       throw new ApiError(
@@ -180,7 +210,7 @@ export const teacherService = {
     }
 
     const deletedTeacher =
-      await teacherRepository.deleteById(id);
+      await teacherRepository.deleteById(id, session);
 
     if (!deletedTeacher) {
       throw new ApiError(
@@ -189,6 +219,8 @@ export const teacherService = {
       );
     }
 
+    await record(ctx, 'TEACHER_DELETED', deletedTeacher._id.toString(), session);
     return deletedTeacher;
+    });
   },
 };
