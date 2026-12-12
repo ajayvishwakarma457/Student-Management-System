@@ -5,7 +5,7 @@ import { Exam } from '../exams/exam.model.js';
 import type { IExam } from '../exams/exam.types.js';
 import type { ExamQueryInput, UpdateExamInput } from '../exams/exam.validation.js';
 import { Attendance } from '../attendance/attendance.model.js';
-import type { AttendanceQueryInput, UpdateAttendanceInput } from '../attendance/attendance.validation.js';
+import type { AttendanceQueryInput } from '../attendance/attendance.validation.js';
 import type { Types } from 'mongoose';
 import { courseRepository } from '../courses/course.repository.js';
 import { Subject } from '../subjects/subject.model.js';
@@ -87,9 +87,6 @@ export const teacherPortalRepository = {
       Attendance.countDocuments(filter).exec(),
     ]);
     return { attendance, pagination: pagination(page, limit, total) };
-  },
-  updateAttendance(id: string, subjectIds: Types.ObjectId[], data: UpdateAttendanceInput) {
-    return Attendance.findOneAndUpdate({ _id: id, subjectId: { $in: subjectIds } }, { $set: data }, { new: true, runValidators: true }).lean().exec();
   },
   async findExams(subjectIds: Types.ObjectId[], query: ExamQueryInput) {
     const { page, limit, search, fromDate, toDate, sortBy, sortOrder } = query;

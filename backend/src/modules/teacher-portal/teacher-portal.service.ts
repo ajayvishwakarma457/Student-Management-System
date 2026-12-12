@@ -55,17 +55,11 @@ export const teacherPortalService = {
     }
     return teacherPortalRepository.findAttendance(ids, query);
   },
-  async createAttendance(user: AuthUser, data: CreateAttendanceInput) {
-    const subject = await assertTeacherOwnsSubject(user, data.subjectId);
-    const enrollment = await Enrollment.exists({ studentId: data.studentId, courseId: subject.courseId, status: EnrollmentStatus.ACTIVE });
-    if (!enrollment) throw new ScopeDeniedError();
-    return attendanceService.createAttendance(data);
+  async createAttendance(user: AuthUser, data: CreateAttendanceInput, requestId: string | null) {
+    return attendanceService.createAttendance(data, { actor: user, requestId });
   },
-  async updateAttendance(user: AuthUser, id: string, data: UpdateAttendanceInput) {
-    const ids = await getTeacherSubjectIds(user);
-    const attendance = await teacherPortalRepository.updateAttendance(id, ids, data);
-    if (!attendance) throw new ScopeDeniedError();
-    return attendance;
+  async updateAttendance(user: AuthUser, id: string, data: UpdateAttendanceInput, requestId: string | null) {
+    return attendanceService.updateAttendance(id, data, { actor: user, requestId });
   },
   async getExams(user: AuthUser, query: ExamQueryInput) {
     let ids = await getTeacherSubjectIds(user);

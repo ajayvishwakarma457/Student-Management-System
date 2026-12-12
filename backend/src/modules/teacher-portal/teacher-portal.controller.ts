@@ -6,6 +6,9 @@ import { ApiError } from '../../utils/api-error.js';
 import { teacherPortalService } from './teacher-portal.service.js';
 import { teacherCourseQuerySchema, teacherSubjectQuerySchema, teacherStudentQuerySchema, teacherEnrollmentQuerySchema } from './teacher-portal.validation.js';
 
+function requestId(req: Request) {
+  return typeof req.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.id) ? req.id : null;
+}
 function actor(req: Request) {
   if (!req.user) throw new ApiError(401, 'Authentication required');
   return req.user;
@@ -38,13 +41,13 @@ export const teacherPortalController = {
     send(res, await teacherPortalService.getAttendance(actor(req), attendanceQuerySchema.parse(req.query)));
   },
   async createAttendance(req: Request, res: Response) {
-    const data = await teacherPortalService.createAttendance(actor(req), createAttendanceSchema.parse(req.body));
+    const data = await teacherPortalService.createAttendance(actor(req), createAttendanceSchema.parse(req.body), requestId(req));
     res.setHeader('Cache-Control', 'no-store');
     res.status(201).json({ success: true, message: 'Attendance created successfully', data });
   },
   async updateAttendance(req: Request, res: Response) {
     const { id } = attendanceIdSchema.parse(req.params);
-    send(res, await teacherPortalService.updateAttendance(actor(req), id, updateAttendanceSchema.parse(req.body)));
+    send(res, await teacherPortalService.updateAttendance(actor(req), id, updateAttendanceSchema.parse(req.body), requestId(req)));
   },
   async getExams(req: Request, res: Response) {
     send(res, await teacherPortalService.getExams(actor(req), examQuerySchema.parse(req.query)));

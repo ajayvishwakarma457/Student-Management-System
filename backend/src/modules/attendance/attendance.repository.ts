@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 
-import type { FilterQuery } from 'mongoose';
+import type { FilterQuery, ClientSession } from 'mongoose';
 
 import { Attendance } from './attendance.model.js';
 
@@ -68,10 +68,11 @@ const buildDateFilter = (
 
 export const attendanceRepository = {
   // Create attendance
-  async create(data: CreateAttendanceInput) {
-    const attendance = await Attendance.create(data);
+  async create(data: CreateAttendanceInput, session?: ClientSession) {
+    const attendance = new Attendance(data);
+    await attendance.save({ session });
 
-    await attendance.populate(attendancePopulation);
+    for (const item of attendancePopulation) await attendance.populate({ ...item, options: { session } });
 
     return attendance.toObject();
   },
@@ -142,24 +143,24 @@ export const attendanceRepository = {
   },
 
   // Get attendance by ID
-  async findById(id: string) {
-    return Attendance.findById(id)
-      .populate(attendancePopulation)
-      .lean()
-      .exec();
+  async findById(id: string, session?: ClientSession) {
+    const doc = await Attendance.findById(id).session(session ?? null).exec();
+    if (!doc) return null;
+    for (const item of attendancePopulation) await doc.populate({ ...item, options: { session } });
+    return doc.toObject();
   },
 
   // Check existing daily attendance
   async findByStudentSubjectAndDate(
     studentId: string,
     subjectId: string,
-    date: Date
+    date: Date, session?: ClientSession
   ) {
     return Attendance.findOne({
       studentId,
       subjectId,
       date,
-    })
+    }).session(session ?? null)
       .lean()
       .exec();
   },
@@ -201,14 +202,14 @@ export const attendanceRepository = {
         runValidators: true,
       }
     )
-      .populate(attendancePopulation)
+      .populate(attendancePopulation.map(item => ({ ...item, ordered: true })))
       .lean()
       .exec();
   },
 
   // Delete attendance
-  async deleteById(id: string) {
-    return Attendance.findByIdAndDelete(id)
+  async deleteById(id: string, session?: ClientSession) {
+    return Attendance.findByIdAndDelete(id).session(session ?? null)
       .lean()
       .exec();
   },

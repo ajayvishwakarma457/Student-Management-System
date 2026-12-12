@@ -1,4 +1,6 @@
-import type { RequestHandler } from 'express';
+import { ApiError } from '../../utils/api-error.js';
+import { UserRole } from '../../constants/roles.js';
+import type { Request, RequestHandler } from 'express';
 
 import { attendanceService } from './attendance.service.js';
 
@@ -11,6 +13,11 @@ import type {
   AttendanceSummaryQueryInput,
 } from './attendance.validation.js';
 
+function context(req: Request) {
+  if (!req.user) throw new ApiError(401, 'Authentication required');
+  if (req.user.role !== UserRole.ADMIN) throw new ApiError(403, 'Access denied');
+  return { actor: req.user, requestId: typeof req.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.id) ? req.id : null };
+}
 export const attendanceController = {
   // Mark attendance
   createAttendance: (async (req, res) => {
@@ -18,7 +25,7 @@ export const attendanceController = {
       .body as CreateAttendanceInput;
 
     const attendance =
-      await attendanceService.createAttendance(data);
+      await attendanceService.createAttendance(data, context(req));
 
     req.log.info(
       {
@@ -161,7 +168,7 @@ export const attendanceController = {
     const attendance =
       await attendanceService.updateAttendance(
         id,
-        data
+        data, context(req)
       );
 
     req.log.info(
@@ -188,7 +195,7 @@ export const attendanceController = {
       id: string;
     };
 
-    await attendanceService.deleteAttendance(id);
+    await attendanceService.deleteAttendance(id, context(req));
 
     req.log.info(
       {
