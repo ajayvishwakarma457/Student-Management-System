@@ -1,4 +1,6 @@
-import type { RequestHandler } from 'express';
+import { ApiError } from '../../utils/api-error.js';
+import type { CourseAuditContext } from './course.service.js';
+import type { Request, RequestHandler } from 'express';
 
 import { courseService } from './course.service.js';
 
@@ -10,6 +12,12 @@ import type {
   CourseQueryInput,
 } from './course.validation.js';
 
+function auditContext(req: Request): CourseAuditContext {
+  if (!req.user) throw new ApiError(401, 'Authentication required');
+  const requestId = typeof req.id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(req.id) ? req.id : null;
+  return { actor: req.user, requestId };
+}
+
 export const courseController = {
   // Create course
   createCourse: (async (req, res) => {
@@ -17,7 +25,7 @@ export const courseController = {
       .body as CreateCourseInput;
 
     const course =
-      await courseService.createCourse(data);
+      await courseService.createCourse(data, auditContext(req));
 
     req.log.info(
       {
@@ -79,7 +87,7 @@ export const courseController = {
       .body as UpdateCourseInput;
 
     const course =
-      await courseService.updateCourse(id, data);
+      await courseService.updateCourse(id, data, auditContext(req));
 
     req.log.info(
       {
@@ -106,7 +114,7 @@ export const courseController = {
     const { id } = res.locals.validated
       .params as { id: string };
 
-    await courseService.deleteCourse(id);
+    await courseService.deleteCourse(id, auditContext(req));
 
     req.log.info(
       { courseId: id },

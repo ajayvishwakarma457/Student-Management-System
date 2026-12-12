@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { FilterQuery, ClientSession } from 'mongoose';
 
 import { Course } from './course.model.js';
 
@@ -22,12 +22,12 @@ const teacherFields =
 
 export const courseRepository = {
   // Create course
-  async create(data: CreateCourseInput) {
-    const course = await Course.create(data);
+  async create(data: CreateCourseInput, session?: ClientSession) {
+    const course = new Course(data);
+    await course.save(session ? { session } : {});
 
     return course.populate(
-      'teacherId',
-      teacherFields
+      { path: 'teacherId', select: teacherFields, options: { session } }
     );
   },
 
@@ -105,18 +105,23 @@ export const courseRepository = {
   },
 
   // Find course by ID
-  async findById(id: string) {
+  async findRawById(id: string, session: ClientSession) {
+    return Course.findById(id).session(session).lean().exec();
+  },
+
+  async findById(id: string, session?: ClientSession) {
     return Course.findById(id)
+      .session(session ?? null)
       .populate('teacherId', teacherFields)
       .lean()
       .exec();
   },
 
   // Find course by unique code
-  async findByCourseCode(courseCode: string) {
+  async findByCourseCode(courseCode: string, session?: ClientSession) {
     return Course.findOne({
       courseCode: courseCode.trim().toUpperCase(),
-    })
+    }).session(session ?? null)
       .lean()
       .exec();
   },
@@ -135,14 +140,17 @@ export const courseRepository = {
   // Update course
   async updateById(
     id: string,
-    data: UpdateCourseInput
+    data: UpdateCourseInput, session?: ClientSession
   ) {
+    const fields = ['name', 'description', 'teacherId', 'durationInMonths', 'status'] as const;
+    const update = Object.fromEntries(fields.filter(key => data[key] !== undefined).map(key => [key, data[key]]));
     return Course.findByIdAndUpdate(
       id,
-      { $set: data },
+      { $set: update },
       {
         new: true,
         runValidators: true,
+        session,
       }
     )
       .populate('teacherId', teacherFields)
@@ -151,8 +159,8 @@ export const courseRepository = {
   },
 
   // Delete course
-  async deleteById(id: string) {
-    return Course.findByIdAndDelete(id)
+  async deleteById(id: string, session?: ClientSession) {
+    return Course.findByIdAndDelete(id).session(session ?? null)
       .lean()
       .exec();
   },
