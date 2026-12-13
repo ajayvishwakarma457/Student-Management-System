@@ -1,0 +1,5 @@
+export const AUTH_CONFIG = {
+  MOCK_SESSION_DURATION: 30 * 60 * 1000,
+
+  SESSION_CHECK_INTERVAL: 1000,
+} as const;

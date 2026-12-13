@@ -5,6 +5,7 @@ import App from './App';
 
 import QueryProvider from './providers/QueryProvider';
 import ThemeProvider from './providers/ThemeProvider';
+import AuthProvider from './providers/AuthProvider';
 
 import './styles/globals.css';
 
@@ -19,7 +20,9 @@ createRoot(rootElement).render(
   <StrictMode>
     <QueryProvider>
       <ThemeProvider>
-        <App />
+        <AuthProvider>
+          <App />
+        </AuthProvider>
       </ThemeProvider>
     </QueryProvider>
   </StrictMode>

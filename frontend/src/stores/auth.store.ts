@@ -1,24 +1,35 @@
 import { create } from 'zustand';
+
 import { devtools } from 'zustand/middleware';
 
 import { env } from '../config/env';
 import { queryClient } from '../lib/query-client';
 
-import type { Role } from '../constants/roles';
-
 import type {
   AuthUser,
   AuthStatus,
+  AuthSession,
+  SessionEndReason,
 } from '../types/auth.types';
 
 interface AuthState {
   user: AuthUser | null;
   status: AuthStatus;
+  expiresAt: number | null;
+  sessionEndReason: SessionEndReason;
 }
 
 interface AuthActions {
-  mockLogin: (role: Role) => Promise<void>;
-  logout: () => Promise<void>;
+  setSession: (
+    session: AuthSession
+  ) => Promise<void>;
+
+  logout: (
+    reason?: SessionEndReason
+  ) => Promise<void>;
+
+  checkSession: () => Promise<void>;
+
   reset: () => Promise<void>;
 }
 
@@ -27,7 +38,11 @@ type AuthStore = AuthState & AuthActions;
 const initialState: AuthState = {
   user: null,
   status: 'unauthenticated',
+  expiresAt: null,
+  sessionEndReason: null,
 };
+
+let sessionRevision = 0;
 
 async function clearSessionCache() {
   await queryClient.cancelQueries();
@@ -37,12 +52,12 @@ async function clearSessionCache() {
 export const useAuthStore =
   create<AuthStore>()(
     devtools(
-      (set) => ({
+      (set, get) => ({
         ...initialState,
 
-        mockLogin: async (role) => {
+        setSession: async (session) => {
           if (
-            !env.IS_DEVELOPMENT ||
+            !import.meta.env.DEV ||
             !env.ENABLE_MOCK_AUTH
           ) {
             throw new Error(
@@ -50,37 +65,58 @@ export const useAuthStore =
             );
           }
 
+          const revision = ++sessionRevision;
+
           set(initialState);
 
           await clearSessionCache();
 
-          const mockUser: AuthUser = {
-            id: `mock-${role.toLowerCase()}`,
+          if (revision !== sessionRevision) {
+            return;
+          }
 
-            name: `Demo ${role}`,
-
-            email:
-              `${role.toLowerCase()}@example.com`,
-
-            role,
-          };
+          if (session.expiresAt <= Date.now()) {
+            throw new Error(
+              'Session has expired.'
+            );
+          }
 
           set({
-            user: mockUser,
+            user: session.user,
             status: 'authenticated',
+            expiresAt: session.expiresAt,
+            sessionEndReason: null,
           });
         },
 
-        logout: async () => {
-          set(initialState);
+        logout: async (reason = 'logout') => {
+          ++sessionRevision;
+
+          set({
+            ...initialState,
+            sessionEndReason: reason,
+          });
 
           await clearSessionCache();
         },
 
-        reset: async () => {
-          set(initialState);
+        checkSession: async () => {
+          const {
+            status,
+            expiresAt,
+          } = get();
 
-          await clearSessionCache();
+          if (
+            status === 'authenticated' &&
+            expiresAt !== null &&
+            Date.now() >= expiresAt
+          ) {
+            await get().logout('expired');
+          }
+        },
+
+        reset: async () => {
+          await get().logout(null);
         },
       }),
 
