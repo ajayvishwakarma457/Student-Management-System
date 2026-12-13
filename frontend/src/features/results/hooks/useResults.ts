@@ -119,6 +119,10 @@ function useResultMutation<T, V>(
         }),
       ]);
 
+      await queryClient.invalidateQueries({
+  queryKey: queryKeys.teacherPortal.all,
+});
+
       toast.success(message);
     },
 

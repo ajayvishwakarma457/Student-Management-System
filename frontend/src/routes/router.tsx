@@ -127,6 +127,42 @@ const ResultListPage = lazy(
   )
 );
 
+const TeacherDashboardPage = lazy(
+  () => import(
+    '../features/teacher-portal/pages/TeacherDashboardPage'
+  )
+);
+
+const TeacherCoursesPage = lazy(
+  () => import(
+    '../features/teacher-portal/pages/TeacherCoursesPage'
+  )
+);
+
+const TeacherStudentsPage = lazy(
+  () => import(
+    '../features/teacher-portal/pages/TeacherStudentsPage'
+  )
+);
+
+const TeacherAttendancePage = lazy(
+  () => import(
+    '../features/teacher-portal/pages/TeacherAttendancePage'
+  )
+);
+
+const TeacherExamsPage = lazy(
+  () => import(
+    '../features/teacher-portal/pages/TeacherExamsPage'
+  )
+);
+
+const TeacherResultsPage = lazy(
+  () => import(
+    '../features/teacher-portal/pages/TeacherResultsPage'
+  )
+);
+
 function RootLayout() {
   return (
     <Suspense fallback={<PageLoader />}>
@@ -308,38 +344,50 @@ export const router = createBrowserRouter([
           },
 
           // Teacher portal
-          {
-            path: ROUTES.TEACHER.ROOT,
+       {
+  path: ROUTES.TEACHER.ROOT,
 
-            element: (
-              <RoleGuard
-                allowedRoles={[ROLES.TEACHER]}
-              />
-            ),
+  element: (
+    <RoleGuard allowedRoles={[ROLES.TEACHER]} />
+  ),
 
-            children: [
-              {
-                element: <TeacherLayout />,
+  children: [
+    {
+      element: <TeacherLayout />,
 
-                children: [
-                  {
-                    index: true,
-                    element: (
-                      <Navigate
-                        to="dashboard"
-                        replace
-                      />
-                    ),
-                  },
-
-                  {
-                    path: 'dashboard',
-                    element: <DashboardPage />,
-                  },
-                ],
-              },
-            ],
-          },
+      children: [
+        {
+          index: true,
+          element: <Navigate to="dashboard" replace />,
+        },
+        {
+          path: 'dashboard',
+          element: <TeacherDashboardPage />,
+        },
+        {
+          path: 'courses',
+          element: <TeacherCoursesPage />,
+        },
+        {
+          path: 'students',
+          element: <TeacherStudentsPage />,
+        },
+        {
+          path: 'attendance',
+          element: <TeacherAttendancePage />,
+        },
+        {
+          path: 'exams',
+          element: <TeacherExamsPage />,
+        },
+        {
+          path: 'results',
+          element: <TeacherResultsPage />,
+        },
+      ],
+    },
+  ],
+},
 
           // Student portal
           {

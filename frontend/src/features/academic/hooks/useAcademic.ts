@@ -146,6 +146,10 @@ onSuccess: async () => {
   queryKey: queryKeys.results.all,
 });
 
+await queryClient.invalidateQueries({
+  queryKey: queryKeys.teacherPortal.all,
+});
+
   toast.success(message);
 },
 

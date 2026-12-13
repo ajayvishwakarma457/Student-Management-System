@@ -122,53 +122,55 @@ export const NAVIGATION: Record<
   ],
 
   [ROLES.TEACHER]: [
-    {
-      title: 'Overview',
-      items: [
-        {
-          label: 'Dashboard',
-          path: '/teacher/dashboard',
-          icon: LayoutDashboard,
-          enabled: true,
-        },
-      ],
-    },
-    {
-      title: 'Academics',
-      items: [
-        {
-          label: 'My Courses',
-          path: '/teacher/courses',
-          icon: BookOpen,
-          enabled: false,
-        },
-        {
-          label: 'Students',
-          path: '/teacher/students',
-          icon: Users,
-          enabled: false,
-        },
-        {
-          label: 'Attendance',
-          path: '/teacher/attendance',
-          icon: CalendarCheck,
-          enabled: false,
-        },
-        {
-          label: 'Exams',
-          path: '/teacher/exams',
-          icon: FileText,
-          enabled: false,
-        },
-        {
-          label: 'Results',
-          path: '/teacher/results',
-          icon: ChartBar,
-          enabled: false,
-        },
-      ],
-    },
-  ],
+  {
+    title: 'Overview',
+
+    items: [
+      {
+        label: 'Dashboard',
+        path: '/teacher/dashboard',
+        icon: LayoutDashboard,
+        enabled: true,
+      },
+    ],
+  },
+  {
+    title: 'Academics',
+
+    items: [
+      {
+        label: 'My Courses',
+        path: '/teacher/courses',
+        icon: BookOpen,
+        enabled: true,
+      },
+      {
+        label: 'My Students',
+        path: '/teacher/students',
+        icon: Users,
+        enabled: true,
+      },
+      {
+        label: 'Attendance',
+        path: '/teacher/attendance',
+        icon: CalendarCheck,
+        enabled: true,
+      },
+      {
+        label: 'Exams',
+        path: '/teacher/exams',
+        icon: FileText,
+        enabled: true,
+      },
+      {
+        label: 'Results',
+        path: '/teacher/results',
+        icon: ChartBar,
+        enabled: true,
+      },
+    ],
+  },
+],
 
   [ROLES.STUDENT]: [
     {

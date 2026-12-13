@@ -109,6 +109,10 @@ function useTeacherMutation<T, V>(
         queryKey: queryKeys.teachers.all,
       });
 
+      await queryClient.invalidateQueries({
+  queryKey: queryKeys.teacherPortal.all,
+});
+
       toast.success(message);
     },
 

@@ -96,6 +96,10 @@ function useStudentMutation<T, V>(
         queryKey: queryKeys.attendance.all,
       });
 
+      await queryClient.invalidateQueries({
+  queryKey: queryKeys.teacherPortal.all,
+});
+
       toast.success(message);
     },
 

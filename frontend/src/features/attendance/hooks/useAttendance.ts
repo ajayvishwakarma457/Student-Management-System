@@ -133,6 +133,11 @@ export function useSaveAttendance() {
         }),
       ]);
 
+
+      await queryClient.invalidateQueries({
+  queryKey: queryKeys.teacherPortal.all,
+});
+
       toast.success('Attendance saved successfully.');
     },
 
