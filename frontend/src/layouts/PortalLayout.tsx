@@ -1,114 +1,126 @@
-import { useState } from 'react';
-
 import {
-  NavLink,
-  Outlet,
-} from 'react-router-dom';
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
-import {
-  GraduationCap,
-  LogOut,
-} from 'lucide-react';
+import { Outlet } from 'react-router-dom';
 
-import { useAuthStore } from '../stores';
+import type { Role } from '../constants/roles';
 
-import { ROLE_HOME } from '../constants/routes';
+import { useAuthStore, useUIStore } from '../stores';
 
-export default function PortalLayout() {
+import Sidebar from './components/Sidebar';
+import MobileSidebar from './components/MobileSidebar';
+import Header from './components/Header';
+import Breadcrumbs from './components/Breadcrumbs';
+
+interface PortalLayoutProps {
+  role: Role;
+}
+
+export default function PortalLayout({
+  role,
+}: PortalLayoutProps) {
   const user = useAuthStore(
     (state) => state.user
   );
 
-  const logout = useAuthStore(
-    (state) => state.logout
+  const collapsed = useUIStore(
+    (state) => state.sidebarCollapsed
   );
 
-  const [busy, setBusy] = useState(false);
+  const toggleSidebar = useUIStore(
+    (state) => state.toggleSidebar
+  );
 
-  async function handleLogout() {
-    setBusy(true);
+  const [mobileOpen, setMobileOpen] =
+    useState(false);
 
-    try {
-      await logout('logout');
-    } catch {
-      console.error(
-        'Session cleanup failed.'
-      );
-    } finally {
-      setBusy(false);
+  const menuButtonRef =
+    useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(
+      '(min-width: 1024px)'
+    );
+
+    function handleResize(
+      event: MediaQueryListEvent
+    ) {
+      if (event.matches) {
+        setMobileOpen(false);
+      }
     }
-  }
 
-  if (!user) {
+    mediaQuery.addEventListener(
+      'change',
+      handleResize
+    );
+
+    return () => {
+      mediaQuery.removeEventListener(
+        'change',
+        handleResize
+      );
+    };
+  }, []);
+
+  if (!user || user.role !== role) {
     return null;
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex h-dvh overflow-hidden bg-background">
 
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b bg-surface p-4">
+      <a
+        href="#main-content"
+        className="sr-only z-[100] rounded-button bg-primary-600 p-3 text-white focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
+      >
+        Skip to main content
+      </a>
 
-        <div className="flex items-center gap-3">
+      {/* Desktop sidebar */}
+      <div className="hidden shrink-0 lg:block">
+        <Sidebar
+          role={role}
+          collapsed={collapsed}
+          onToggle={toggleSidebar}
+        />
+      </div>
 
-          <GraduationCap
-            className="size-8 text-primary-600"
-          />
+      {/* Mobile navigation */}
+      <MobileSidebar
+        role={role}
+        open={mobileOpen}
+        onOpenChange={setMobileOpen}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          menuButtonRef.current?.focus();
+        }}
+      />
 
-          <div>
-            <h1 className="font-bold">
-              Student Management System
-            </h1>
+      {/* Main application area */}
+      <div className="flex min-w-0 flex-1 flex-col">
 
-            <p className="text-sm text-muted">
-              {user.role} Portal
-            </p>
-          </div>
+        <Header
+          role={role}
+          mobileMenuOpen={mobileOpen}
+          onMenuClick={() => setMobileOpen(true)}
+          menuButtonRef={menuButtonRef}
+        />
 
-        </div>
-
-        <div className="flex items-center gap-3">
-
-          <span className="text-sm">
-            {user.name}
-          </span>
-
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              void handleLogout();
-            }}
-            className="flex items-center gap-2 rounded-button border px-3 py-2"
-          >
-            <LogOut size={16} />
-
-            {busy
-              ? 'Signing out...'
-              : 'Logout'}
-          </button>
-
-        </div>
-
-      </header>
-
-      <nav className="border-b bg-surface p-4">
-
-        <NavLink
-          to={ROLE_HOME[user.role]}
-          className={({ isActive }) =>
-            isActive
-              ? 'font-semibold text-primary-600'
-              : 'text-muted'
-          }
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6 lg:p-8"
         >
-          Dashboard
-        </NavLink>
+          <Breadcrumbs role={role} />
 
-      </nav>
+          <Outlet />
+        </main>
 
-      <main className="p-4 md:p-8">
-        <Outlet />
-      </main>
+      </div>
 
     </div>
   );

@@ -14,7 +14,9 @@ import PublicRoute from './PublicRoute';
 import RoleGuard from './RoleGuard';
 import RoleRedirect from './RoleRedirect';
 
-import PortalLayout from '../layouts/PortalLayout';
+import AdminLayout from '../layouts/AdminLayout';
+import TeacherLayout from '../layouts/TeacherLayout';
+import StudentLayout from '../layouts/StudentLayout';
 
 import PageLoader from '../components/common/PageLoader';
 
@@ -87,7 +89,7 @@ export const router = createBrowserRouter([
 
             children: [
               {
-                element: <PortalLayout />,
+                element: <AdminLayout />,
 
                 children: [
                   {
@@ -121,7 +123,7 @@ export const router = createBrowserRouter([
 
             children: [
               {
-                element: <PortalLayout />,
+                element: <TeacherLayout />,
 
                 children: [
                   {
@@ -155,7 +157,7 @@ export const router = createBrowserRouter([
 
             children: [
               {
-                element: <PortalLayout />,
+                element: <StudentLayout />,
 
                 children: [
                   {
