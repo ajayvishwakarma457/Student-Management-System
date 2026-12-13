@@ -7,6 +7,7 @@ import {
 import { toast } from 'sonner';
 import { env } from '../../../config/env';
 import { useAuthStore } from '../../../stores';
+import { useDebounce } from '../../../hooks/useDebounce';
 import { queryKeys } from '../../../constants/query-keys';
 
 import { studentService } from
@@ -36,14 +37,17 @@ export function useStudentAccess() {
 export function useStudents(filters: StudentFilters) {
   const { user, enabled } = useStudentAccess();
 
+  const debouncedSearch = useDebounce(filters.search, 300);
+  const queryFilters = { ...filters, search: debouncedSearch };
+
   return useQuery({
     queryKey: [
       ...queryKeys.students.lists(),
       user?.id,
-      filters,
+      queryFilters,
     ],
     queryFn: () =>
-      studentService.getStudents(filters),
+      studentService.getStudents(queryFilters),
     enabled,
   });
 }

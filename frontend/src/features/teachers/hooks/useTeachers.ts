@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { env } from '../../../config/env';
 
 import { useAuthStore } from '../../../stores';
+import { useDebounce } from '../../../hooks/useDebounce';
 
 import { queryKeys } from
   '../../../constants/query-keys';
@@ -48,15 +49,18 @@ export function useTeachers(
 ) {
   const { user, enabled } = useTeacherAccess();
 
+  const debouncedSearch = useDebounce(filters.search, 300);
+  const queryFilters = { ...filters, search: debouncedSearch };
+
   return useQuery({
     queryKey: [
       ...queryKeys.teachers.lists(),
       user?.id,
-      filters,
+      queryFilters,
     ],
 
     queryFn: () =>
-      teacherService.getTeachers(filters),
+      teacherService.getTeachers(queryFilters),
 
     enabled,
   });

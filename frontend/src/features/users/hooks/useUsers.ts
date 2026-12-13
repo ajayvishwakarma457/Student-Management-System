@@ -7,6 +7,7 @@ import {
 import { toast } from 'sonner';
 
 import { useAuthStore } from '../../../stores';
+import { useDebounce } from '../../../hooks/useDebounce';
 
 import { ROLES } from '../../../constants/roles';
 
@@ -33,15 +34,18 @@ export function useUsers(filters: UserFilters) {
     (state) => state.user
   );
 
+  const debouncedSearch = useDebounce(filters.search, 300);
+  const queryFilters = { ...filters, search: debouncedSearch };
+
   return useQuery({
     queryKey: [
       ...queryKeys.users.lists(),
       user?.id,
-      filters,
+      queryFilters,
     ],
 
     queryFn: () =>
-      userService.getUsers(filters),
+      userService.getUsers(queryFilters),
 
     enabled:
       env.ENABLE_MOCK_AUTH &&
