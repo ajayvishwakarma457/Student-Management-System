@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { GraduationCap, Moon, Sun } from 'lucide-react';
+import { env } from './config/env';
 
 const statistics = [
   { label: 'Total Students', value: '1,250' },
@@ -110,6 +111,31 @@ export default function App() {
         </p>
 
       </div>
+      <section className="mt-6 rounded-card border bg-surface p-6 shadow-card">
+        <h2 className="mb-4 text-xl font-semibold">
+          Environment Configuration
+        </h2>
+
+        <div className="space-y-2 text-sm">
+          <p>Application: {env.APP_NAME}</p>
+          <p>Version: {env.APP_VERSION}</p>
+          <p>Environment: {env.MODE}</p>
+          <p className="break-all">API URL: {env.API_BASE_URL}</p>
+          <p>Timeout: {env.API_TIMEOUT} ms</p>
+
+          <p>
+            Mock Authentication:
+            {' '}
+            {env.ENABLE_MOCK_AUTH ? 'Enabled' : 'Disabled'}
+          </p>
+
+          <p>
+            Debug Mode:
+            {' '}
+            {env.ENABLE_DEBUG ? 'Enabled' : 'Disabled'}
+          </p>
+        </div>
+      </section>
     </main>
   );
 }

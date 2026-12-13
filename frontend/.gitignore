@@ -1,27 +1,11 @@
-# Dependencies
 node_modules/
-
-# Environment variables
-.env
-.env.*
-!.env.example
-
-# Build output
 dist/
-dist-ssr/
-build/
-
-# Vite cache
-.vite/
-
-# Local files
-*.local
-
-# Testing
 coverage/
 
-# TypeScript
-*.tsbuildinfo
+.env
+.env.local
+.env.*.local
 
-# Logs
 *.log
+*.tsbuildinfo
+.DS_Store
