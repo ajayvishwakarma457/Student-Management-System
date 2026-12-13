@@ -91,6 +91,18 @@ const TeacherDetailsPage = lazy(
   () => import('../features/teachers/pages/TeacherDetailsPage')
 );
 
+const CourseListPage = lazy(
+  () => import(
+    '../features/courses/pages/CourseListPage'
+  )
+);
+
+const SubjectListPage = lazy(
+  () => import(
+    '../features/subjects/pages/SubjectListPage'
+  )
+);
+
 function RootLayout() {
   return (
     <Suspense fallback={<PageLoader />}>
@@ -235,6 +247,15 @@ export const router = createBrowserRouter([
                         element: <EditTeacherPage />,
                       },
                     ],
+                  },
+
+                  {
+                    path: 'courses',
+                    element: <CourseListPage />,
+                  },
+                  {
+                    path: 'subjects',
+                    element: <SubjectListPage />,
                   },
 
                 ],

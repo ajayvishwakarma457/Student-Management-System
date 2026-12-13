@@ -12,6 +12,9 @@ import { teacherRepository as db } from
 import { teacherSchema } from
   '../schemas/teacher.schema';
 
+import { academicRepository } from
+  '../../../mocks/academic.repository';
+
 import type {
   Teacher,
   TeacherFilters,
@@ -232,8 +235,18 @@ export const teacherService = {
 
     findTeacher(id);
 
-    // Step 13.16 must add course dependency
-    // validation before allowing deletion.
+    const hasCourses =
+      academicRepository.courses.some(
+        (course) => course.teacherId === id
+      );
+
+    if (hasCourses) {
+      throw new ApiError(
+        'Cannot delete a teacher with assigned courses.',
+        'CONFLICT',
+        409
+      );
+    }
 
     db.teachers = db.teachers.filter(
       (teacher) => teacher.id !== id

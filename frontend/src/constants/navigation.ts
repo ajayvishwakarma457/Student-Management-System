@@ -69,13 +69,13 @@ export const NAVIGATION: Record<
           label: 'Courses',
           path: '/admin/courses',
           icon: BookOpen,
-          enabled: false,
+          enabled: true,
         },
         {
           label: 'Subjects',
           path: '/admin/subjects',
           icon: Library,
-          enabled: false,
+          enabled: true,
         },
         {
           label: 'Enrollments',
