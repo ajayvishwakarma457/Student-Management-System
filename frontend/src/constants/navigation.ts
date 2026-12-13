@@ -98,7 +98,7 @@ export const NAVIGATION: Record<
           label: 'Exams',
           path: '/admin/exams',
           icon: FileText,
-          enabled: false,
+          enabled: true,
         },
         {
           label: 'Results',

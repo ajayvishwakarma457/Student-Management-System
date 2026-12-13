@@ -114,7 +114,7 @@ function useAcademicMutation<T, V>(
   return useMutation({
     mutationFn,
 
-    onSuccess: async () => {
+onSuccess: async () => {
   await Promise.all([
     queryClient.invalidateQueries({
       queryKey: queryKeys.teachers.all,
@@ -132,9 +132,13 @@ function useAcademicMutation<T, V>(
       queryKey: queryKeys.enrollments.all,
     }),
 
-    // NEW: Step 13.18
     queryClient.invalidateQueries({
       queryKey: queryKeys.attendance.all,
+    }),
+
+    // NEW: Step 13.19
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.exams.all,
     }),
   ]);
 

@@ -31,6 +31,10 @@ import { enrollmentRepository } from
 import { attendanceRepository } from
   '../../../mocks/attendance.repository';
 
+
+import { examRepository } from
+  '../../../mocks/exam.repository';
+
 function ensureAdmin() {
   const { user, status } = useAuthStore.getState();
 
@@ -302,6 +306,21 @@ export const academicService = {
         if (
   kind === 'subjects' &&
   values.parentId !== previousParentId &&
+  examRepository.exams.some(
+    (exam) => exam.subjectId === id
+  )
+) {
+  throw new ApiError(
+    'Cannot change the course of a subject with existing exams.',
+    'CONFLICT',
+    409
+  );
+}
+
+
+        if (
+  kind === 'subjects' &&
+  values.parentId !== previousParentId &&
   attendanceRepository.records.some(
     (record) => record.subjectId === id
   )
@@ -415,6 +434,31 @@ export const academicService = {
           409
         );
       }
+
+      const hasExams = examRepository.exams.some(
+  (exam) => exam.courseId === id
+);
+
+if (hasExams) {
+  throw new ApiError(
+    'Cannot delete a course with existing exams.',
+    'CONFLICT',
+    409
+  );
+}
+
+
+const hasSubjectExams = examRepository.exams.some(
+  (exam) => exam.subjectId === id
+);
+
+if (hasSubjectExams) {
+  throw new ApiError(
+    'Cannot delete a subject with existing exams.',
+    'CONFLICT',
+    409
+  );
+}
 
       db.courses = db.courses.filter(
         (course) => course.id !== id
