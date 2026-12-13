@@ -173,56 +173,59 @@ export const NAVIGATION: Record<
 ],
 
   [ROLES.STUDENT]: [
-    {
-      title: 'Overview',
-      items: [
-        {
-          label: 'Dashboard',
-          path: '/student/dashboard',
-          icon: LayoutDashboard,
-          enabled: true,
-        },
-      ],
-    },
-    {
-      title: 'Academics',
-      items: [
-        {
-          label: 'My Courses',
-          path: '/student/courses',
-          icon: BookOpen,
-          enabled: false,
-        },
-        {
-          label: 'My Attendance',
-          path: '/student/attendance',
-          icon: CalendarCheck,
-          enabled: false,
-        },
-        {
-          label: 'My Exams',
-          path: '/student/exams',
-          icon: FileText,
-          enabled: false,
-        },
-        {
-          label: 'My Results',
-          path: '/student/results',
-          icon: ChartBar,
-          enabled: false,
-        },
-      ],
-    },
-    {
-      title: 'Account',
-      items: [
-        {
-          label: 'My Profile',
-          path: '/student/profile',
-          icon: User,
-          enabled: false,
-        },
-      ],
-    },
-  ],
+  {
+    title: 'Overview',
+
+    items: [
+      {
+        label: 'Dashboard',
+        path: '/student/dashboard',
+        icon: LayoutDashboard,
+        enabled: true,
+      },
+    ],
+  },
+  {
+    title: 'Academics',
+
+    items: [
+      {
+        label: 'My Courses',
+        path: '/student/courses',
+        icon: BookOpen,
+        enabled: true,
+      },
+      {
+        label: 'My Attendance',
+        path: '/student/attendance',
+        icon: CalendarCheck,
+        enabled: true,
+      },
+      {
+        label: 'My Exams',
+        path: '/student/exams',
+        icon: FileText,
+        enabled: true,
+      },
+      {
+        label: 'My Results',
+        path: '/student/results',
+        icon: ChartBar,
+        enabled: true,
+      },
+    ],
+  },
+  {
+    title: 'Account',
+
+    items: [
+      {
+        label: 'My Profile',
+        path: '/student/profile',
+        icon: User,
+        enabled: true,
+      },
+    ],
+  },
+],
 };

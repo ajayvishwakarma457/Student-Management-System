@@ -163,6 +163,38 @@ const TeacherResultsPage = lazy(
   )
 );
 
+const StudentDashboardPage = lazy(
+  () => import(
+    '../features/student-portal/pages/StudentDashboardPage'
+  )
+);
+
+const StudentCoursesPage = lazy(
+  () => import(
+    '../features/student-portal/pages/StudentCoursesPage'
+  )
+);
+
+const StudentAttendancePage = lazy(
+  () => import(
+    '../features/student-portal/pages/StudentAttendancePage'
+  )
+);
+
+const StudentExamsPage = lazy(
+  () => import(
+    '../features/student-portal/pages/StudentExamsPage'
+  )
+);
+
+const StudentResultsPage = lazy(
+  () => import(
+    '../features/student-portal/pages/StudentResultsPage'
+  )
+);
+
+
+
 function RootLayout() {
   return (
     <Suspense fallback={<PageLoader />}>
@@ -391,37 +423,49 @@ export const router = createBrowserRouter([
 
           // Student portal
           {
-            path: ROUTES.STUDENT.ROOT,
+  path: ROUTES.STUDENT.ROOT,
 
-            element: (
-              <RoleGuard
-                allowedRoles={[ROLES.STUDENT]}
-              />
-            ),
+  element: (
+    <RoleGuard allowedRoles={[ROLES.STUDENT]} />
+  ),
 
-            children: [
-              {
-                element: <StudentLayout />,
+  children: [
+    {
+      element: <StudentLayout />,
 
-                children: [
-                  {
-                    index: true,
-                    element: (
-                      <Navigate
-                        to="dashboard"
-                        replace
-                      />
-                    ),
-                  },
-
-                  {
-                    path: 'dashboard',
-                    element: <DashboardPage />,
-                  },
-                ],
-              },
-            ],
-          },
+      children: [
+        {
+          index: true,
+          element: <Navigate to="dashboard" replace />,
+        },
+        {
+          path: 'dashboard',
+          element: <StudentDashboardPage />,
+        },
+        {
+          path: 'courses',
+          element: <StudentCoursesPage />,
+        },
+        {
+          path: 'attendance',
+          element: <StudentAttendancePage />,
+        },
+        {
+          path: 'exams',
+          element: <StudentExamsPage />,
+        },
+        {
+          path: 'results',
+          element: <StudentResultsPage />,
+        },
+        {
+          path: 'profile',
+          element: <StudentProfilePage />,
+        },
+      ],
+    },
+  ],
+},
         ],
       },
 

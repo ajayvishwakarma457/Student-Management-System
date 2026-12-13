@@ -138,6 +138,10 @@ export function useSaveAttendance() {
   queryKey: queryKeys.teacherPortal.all,
 });
 
+await queryClient.invalidateQueries({
+  queryKey: queryKeys.studentPortal.all,
+});
+
       toast.success('Attendance saved successfully.');
     },
 

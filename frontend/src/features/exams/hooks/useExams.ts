@@ -125,6 +125,10 @@ function useExamMutation<T, V>(
   queryKey: queryKeys.teacherPortal.all,
 });
 
+await queryClient.invalidateQueries({
+  queryKey: queryKeys.studentPortal.all,
+});
+
       toast.success(message);
     },
 

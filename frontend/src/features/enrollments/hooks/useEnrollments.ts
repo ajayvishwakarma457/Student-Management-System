@@ -136,6 +136,10 @@ function useEnrollmentMutation<T, V>(
   queryKey: queryKeys.results.all,
 });
 
+await queryClient.invalidateQueries({
+  queryKey: queryKeys.studentPortal.all,
+});
+
   toast.success(message);
 },
 

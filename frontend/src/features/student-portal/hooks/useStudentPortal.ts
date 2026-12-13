@@ -1,0 +1,104 @@
+import { useQuery } from '@tanstack/react-query';
+
+import { env } from '../../../config/env';
+import { ROLES } from '../../../constants/roles';
+import { useAuthStore } from '../../../stores';
+
+import { queryKeys } from
+  '../../../constants/query-keys';
+
+import { studentPortalService } from
+  '../services/student-portal.service';
+
+import type { StudentResource } from
+  '../types/student-portal.types';
+
+function useStudentAccess() {
+  const user = useAuthStore(
+    (state) => state.user
+  );
+
+  const status = useAuthStore(
+    (state) => state.status
+  );
+
+  return {
+    user,
+
+    enabled:
+      env.IS_DEVELOPMENT &&
+      env.ENABLE_MOCK_AUTH &&
+      status === 'authenticated' &&
+      user?.role === ROLES.STUDENT,
+  };
+}
+
+export function useStudentDashboard() {
+  const { user, enabled } = useStudentAccess();
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      'dashboard',
+      user?.id,
+    ],
+
+    queryFn: () =>
+      studentPortalService.getDashboard(),
+
+    enabled,
+  });
+}
+
+export function useStudentResources(
+  resource: StudentResource
+) {
+  const { user, enabled } = useStudentAccess();
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      resource,
+      user?.id,
+    ],
+
+    queryFn: () =>
+      studentPortalService.getResources(resource),
+
+    enabled,
+  });
+}
+
+export function useStudentProfile() {
+  const { user, enabled } = useStudentAccess();
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      'profile',
+      user?.id,
+    ],
+
+    queryFn: () =>
+      studentPortalService.getProfile(),
+
+    enabled,
+  });
+}
+
+export function useStudentReportCard() {
+  const { user, enabled } = useStudentAccess();
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      'report-card',
+      user?.id,
+    ],
+
+    queryFn: () =>
+      studentPortalService.getReportCard(),
+
+    enabled,
+  });
+}
