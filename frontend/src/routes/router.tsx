@@ -185,6 +185,25 @@ export const router = createBrowserRouter([
         element: <UnauthorizedPage />,
       },
 
+      // Development-only component preview
+      ...(import.meta.env.DEV
+        ? [
+            {
+              path: '/components-preview',
+
+              lazy: async () => {
+                const module = await import(
+                  '../pages/ComponentPreviewPage'
+                );
+
+                return {
+                  Component: module.default,
+                };
+              },
+            },
+          ]
+        : []),
+
       // Not found page
       {
         path: '*',

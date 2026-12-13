@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Toaster } from 'sonner';
 
 import App from './App';
 
@@ -9,8 +10,7 @@ import AuthProvider from './providers/AuthProvider';
 
 import './styles/globals.css';
 
-const rootElement =
-  document.getElementById('root');
+const rootElement = document.getElementById('root');
 
 if (!rootElement) {
   throw new Error('Root element not found');
@@ -22,6 +22,13 @@ createRoot(rootElement).render(
       <ThemeProvider>
         <AuthProvider>
           <App />
+
+          <Toaster
+            position="top-right"
+            richColors
+            closeButton
+            duration={4000}
+          />
         </AuthProvider>
       </ThemeProvider>
     </QueryProvider>
