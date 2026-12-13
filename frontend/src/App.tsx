@@ -1,141 +1,248 @@
 import { useState } from 'react';
-import { GraduationCap, Moon, Sun } from 'lucide-react';
+
+import {
+  GraduationCap,
+  Menu,
+  Sun,
+  Moon,
+  Monitor,
+} from 'lucide-react';
+
+import {
+  useUIStore,
+  useThemeStore,
+  useAuthStore,
+} from './stores';
+
+import { ROLES } from './constants/roles';
 import { env } from './config/env';
 
-const statistics = [
-  { label: 'Total Students', value: '1,250' },
-  { label: 'Total Teachers', value: '48' },
-  { label: 'Active Courses', value: '24' },
-];
-
 export default function App() {
-  const [dark, setDark] = useState(false);
+  const sidebarCollapsed = useUIStore(
+    (state) => state.sidebarCollapsed
+  );
 
-  function toggleTheme() {
-    const nextTheme = !dark;
+  const toggleSidebar = useUIStore(
+    (state) => state.toggleSidebar
+  );
 
-    document.documentElement.classList.toggle(
-      'dark',
-      nextTheme
-    );
+  const theme = useThemeStore(
+    (state) => state.theme
+  );
 
-    setDark(nextTheme);
+  const setTheme = useThemeStore(
+    (state) => state.setTheme
+  );
+
+  const user = useAuthStore(
+    (state) => state.user
+  );
+
+  const mockLogin = useAuthStore(
+    (state) => state.mockLogin
+  );
+
+  const logout = useAuthStore(
+    (state) => state.logout
+  );
+
+  const [busy, setBusy] = useState(false);
+
+  const [error, setError] = useState('');
+
+  async function runSessionAction(
+    action: () => Promise<void>
+  ) {
+    setBusy(true);
+    setError('');
+
+    try {
+      await action();
+    } catch {
+      setError('Session operation failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <main className="min-h-screen bg-background p-4 md:p-8">
-      <div className="mx-auto max-w-7xl">
+    <main className="flex min-h-screen bg-background">
 
-        <header className="mb-8 flex items-center justify-between gap-4">
+      <aside
+        className={`hidden shrink-0 border-r bg-surface p-4 transition-all md:block ${
+          sidebarCollapsed
+            ? 'w-20'
+            : 'w-64'
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <GraduationCap
+            className="size-8 shrink-0 text-primary-600"
+          />
+
+          {!sidebarCollapsed && (
+            <span className="font-bold">
+              SMS
+            </span>
+          )}
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1 p-4 md:p-8">
+
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+
           <div className="flex items-center gap-3">
-            <GraduationCap
-              className="size-10 text-primary-600"
-              aria-hidden="true"
-            />
+
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label="Toggle sidebar"
+              className="hidden rounded-button border bg-surface p-2 md:block"
+            >
+              <Menu size={20} />
+            </button>
 
             <div>
-              <h1 className="text-2xl font-bold md:text-3xl">
+              <h1 className="text-2xl font-bold">
                 Student Management System
               </h1>
 
               <p className="text-sm text-muted">
-                Design System Preview
+                Zustand State Management
               </p>
             </div>
+
           </div>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={dark ? 'Enable light theme' : 'Enable dark theme'}
-            className="rounded-button border bg-surface p-3"
-          >
-            {dark ? <Sun size={20} /> : <Moon size={20} />}
-          </button>
-        </header>
+          <div className="flex gap-2">
 
-        <section className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {statistics.map((item) => (
-            <article
-              key={item.label}
-              className="rounded-card border bg-surface p-6 shadow-card"
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              aria-label="Light theme"
+              aria-pressed={theme === 'light'}
+              className="rounded-button border bg-surface p-2"
             >
-              <p className="text-sm text-muted">
-                {item.label}
-              </p>
-
-              <h2 className="mt-2 text-3xl font-bold">
-                {item.value}
-              </h2>
-            </article>
-          ))}
-        </section>
-
-        <section className="rounded-card border bg-surface p-6 shadow-card">
-          <h2 className="mb-4 text-xl font-semibold">
-            Button Variants
-          </h2>
-
-          <div className="flex flex-wrap gap-3">
-            <button className="rounded-button bg-primary-600 px-4 py-2 text-white hover:bg-primary-700">
-              Primary
-            </button>
-
-            <button className="rounded-button bg-success px-4 py-2 text-white">
-              Success
-            </button>
-
-            <button className="rounded-button bg-warning px-4 py-2 text-slate-950">
-              Warning
-            </button>
-
-            <button className="rounded-button bg-danger px-4 py-2 text-white">
-              Danger
-            </button>
-
-            <button className="rounded-button border px-4 py-2">
-              Outline
+              <Sun size={20} />
             </button>
 
             <button
-              disabled
-              className="rounded-button bg-primary-600 px-4 py-2 text-white"
+              type="button"
+              onClick={() => setTheme('dark')}
+              aria-label="Dark theme"
+              aria-pressed={theme === 'dark'}
+              className="rounded-button border bg-surface p-2"
             >
-              Disabled
+              <Moon size={20} />
             </button>
-          </div>
-        </section>
 
-        <p className="mt-6 text-sm text-muted">
-          Tailwind CSS configured successfully.
-        </p>
+            <button
+              type="button"
+              onClick={() => setTheme('system')}
+              aria-label="System theme"
+              aria-pressed={theme === 'system'}
+              className="rounded-button border bg-surface p-2"
+            >
+              <Monitor size={20} />
+            </button>
+
+          </div>
+
+        </header>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+
+          <section className="rounded-card border bg-surface p-6 shadow-card">
+
+            <h2 className="mb-4 text-xl font-semibold">
+              UI Store
+            </h2>
+
+            <p>
+              Sidebar:
+              {' '}
+              {sidebarCollapsed
+                ? 'Collapsed'
+                : 'Expanded'}
+            </p>
+
+            <p className="mt-2">
+              Theme: {theme}
+            </p>
+
+          </section>
+
+          <section className="rounded-card border bg-surface p-6 shadow-card">
+
+            <h2 className="mb-4 text-xl font-semibold">
+              Authentication Store
+            </h2>
+
+            {user ? (
+              <div className="space-y-3">
+
+                <p>Name: {user.name}</p>
+
+                <p>Email: {user.email}</p>
+
+                <p>Role: {user.role}</p>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    void runSessionAction(logout);
+                  }}
+                  className="rounded-button bg-danger px-4 py-2 text-white"
+                >
+                  Logout
+                </button>
+
+              </div>
+            ) : env.ENABLE_MOCK_AUTH ? (
+              <div className="flex flex-wrap gap-3">
+
+                {Object.values(ROLES).map(
+                  (role) => (
+                    <button
+                      key={role}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        void runSessionAction(
+                          () => mockLogin(role)
+                        );
+                      }}
+                      className="rounded-button bg-primary-600 px-4 py-2 text-white"
+                    >
+                      Login as {role}
+                    </button>
+                  )
+                )}
+
+              </div>
+            ) : (
+              <p>
+                Authentication is unavailable.
+              </p>
+            )}
+
+            {error && (
+              <p
+                role="alert"
+                className="mt-3 text-danger"
+              >
+                {error}
+              </p>
+            )}
+
+          </section>
+
+        </div>
 
       </div>
-      <section className="mt-6 rounded-card border bg-surface p-6 shadow-card">
-        <h2 className="mb-4 text-xl font-semibold">
-          Environment Configuration
-        </h2>
 
-        <div className="space-y-2 text-sm">
-          <p>Application: {env.APP_NAME}</p>
-          <p>Version: {env.APP_VERSION}</p>
-          <p>Environment: {env.MODE}</p>
-          <p className="break-all">API URL: {env.API_BASE_URL}</p>
-          <p>Timeout: {env.API_TIMEOUT} ms</p>
-
-          <p>
-            Mock Authentication:
-            {' '}
-            {env.ENABLE_MOCK_AUTH ? 'Enabled' : 'Disabled'}
-          </p>
-
-          <p>
-            Debug Mode:
-            {' '}
-            {env.ENABLE_DEBUG ? 'Enabled' : 'Disabled'}
-          </p>
-        </div>
-      </section>
     </main>
   );
 }
