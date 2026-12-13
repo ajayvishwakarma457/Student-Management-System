@@ -38,6 +38,23 @@ const NotFoundPage = lazy(
   () => import('../pages/NotFoundPage')
 );
 
+// User Management
+const UserListPage = lazy(
+  () => import('../features/users/pages/UserListPage')
+);
+
+const CreateUserPage = lazy(
+  () => import('../features/users/pages/CreateUserPage')
+);
+
+const EditUserPage = lazy(
+  () => import('../features/users/pages/EditUserPage')
+);
+
+const UserDetailsPage = lazy(
+  () => import('../features/users/pages/UserDetailsPage')
+);
+
 function RootLayout() {
   return (
     <Suspense fallback={<PageLoader />}>
@@ -105,6 +122,33 @@ export const router = createBrowserRouter([
                   {
                     path: 'dashboard',
                     element: <DashboardPage />,
+                  },
+
+                  // User Management
+                  {
+                    path: 'users',
+
+                    children: [
+                      {
+                        index: true,
+                        element: <UserListPage />,
+                      },
+
+                      {
+                        path: 'create',
+                        element: <CreateUserPage />,
+                      },
+
+                      {
+                        path: ':id',
+                        element: <UserDetailsPage />,
+                      },
+
+                      {
+                        path: ':id/edit',
+                        element: <EditUserPage />,
+                      },
+                    ],
                   },
                 ],
               },
