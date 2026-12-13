@@ -15,6 +15,10 @@ import { enrollmentRepository } from
 import { attendanceRepository } from
   '../../../mocks/attendance.repository';
 
+
+import { resultRepository } from
+  '../../../mocks/result.repository';
+
 import type {
   Student,
   StudentFilters,
@@ -247,6 +251,18 @@ export const studentService = {
     if (hasAttendance) {
       throw new ApiError(
         'Cannot delete a student with attendance records.',
+        'CONFLICT',
+        409
+      );
+    }
+
+    if (
+      resultRepository.results.some(
+        (result) => result.studentId === id
+      )
+    ) {
+      throw new ApiError(
+        'Cannot delete a student with examination results.',
         'CONFLICT',
         409
       );

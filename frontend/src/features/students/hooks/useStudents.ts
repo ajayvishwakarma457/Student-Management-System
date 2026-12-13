@@ -79,6 +79,9 @@ function useStudentMutation<T, V>(
         queryClient.invalidateQueries({
           queryKey: queryKeys.studentProfiles.all,
         }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.results.all,
+        }),
       ]);
 
 
@@ -89,9 +92,9 @@ function useStudentMutation<T, V>(
 
 
       // NEW: Step 13.18
-await queryClient.invalidateQueries({
-  queryKey: queryKeys.attendance.all,
-});
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.attendance.all,
+      });
 
       toast.success(message);
     },

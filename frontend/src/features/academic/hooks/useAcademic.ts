@@ -142,6 +142,10 @@ onSuccess: async () => {
     }),
   ]);
 
+  await queryClient.invalidateQueries({
+  queryKey: queryKeys.results.all,
+});
+
   toast.success(message);
 },
 

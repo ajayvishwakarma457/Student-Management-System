@@ -107,7 +107,7 @@ function useEnrollmentMutation<T, V>(
   return useMutation({
     mutationFn,
 
-onSuccess: async () => {
+  onSuccess: async () => {
   await Promise.all([
     queryClient.invalidateQueries({
       queryKey: queryKeys.enrollments.all,
@@ -130,6 +130,11 @@ onSuccess: async () => {
       queryKey: queryKeys.attendance.all,
     }),
   ]);
+
+
+  await queryClient.invalidateQueries({
+  queryKey: queryKeys.results.all,
+});
 
   toast.success(message);
 },

@@ -121,6 +121,12 @@ const ExamListPage = lazy(
   )
 );
 
+const ResultListPage = lazy(
+  () => import(
+    '../features/results/pages/ResultListPage'
+  )
+);
+
 function RootLayout() {
   return (
     <Suspense fallback={<PageLoader />}>
@@ -289,6 +295,11 @@ export const router = createBrowserRouter([
                   {
                     path: 'exams',
                     element: <ExamListPage />,
+                  },
+
+                  {
+                    path: 'results',
+                    element: <ResultListPage />,
                   },
 
                 ],

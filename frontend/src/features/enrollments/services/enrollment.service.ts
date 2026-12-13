@@ -21,6 +21,14 @@ import {
 import { attendanceRepository } from
   '../../../mocks/attendance.repository';
 
+
+import { resultRepository } from
+  '../../../mocks/result.repository';
+
+import { examRepository } from
+  '../../../mocks/exam.repository';
+
+
 import type {
   Enrollment,
   EnrollmentDetails,
@@ -308,19 +316,42 @@ export const enrollmentService = {
 
 
     const invalidAttendanceDate =
-  attendanceRepository.records.some(
-    (record) =>
-      record.enrollmentId === id &&
-      record.date < data.enrollmentDate
-  );
+      attendanceRepository.records.some(
+        (record) =>
+          record.enrollmentId === id &&
+          record.date < data.enrollmentDate
+      );
 
-if (invalidAttendanceDate) {
-  throw new ApiError(
-    'Enrollment date cannot be later than existing attendance.',
-    'CONFLICT',
-    409
-  );
-}
+    if (invalidAttendanceDate) {
+      throw new ApiError(
+        'Enrollment date cannot be later than existing attendance.',
+        'CONFLICT',
+        409
+      );
+    }
+
+    const invalidResultDate =
+      resultRepository.results.some((result) => {
+        if (result.enrollmentId !== id) {
+          return false;
+        }
+
+        const exam = examRepository.exams.find(
+          (item) => item.id === result.examId
+        );
+
+        return !exam ||
+          exam.examDate < data.enrollmentDate;
+      });
+
+    if (invalidResultDate) {
+      throw new ApiError(
+        'Enrollment date conflicts with existing results.',
+        'CONFLICT',
+        409
+      );
+    }
+
 
     Object.assign(enrollment, data, {
       updatedAt: new Date().toISOString(),
@@ -357,30 +388,42 @@ if (invalidAttendanceDate) {
     return structuredClone(populate(enrollment));
   },
 
-async deleteEnrollment(
-  id: string
-): Promise<void> {
-  ensureAdmin();
+  async deleteEnrollment(
+    id: string
+  ): Promise<void> {
+    ensureAdmin();
 
-  findEnrollment(id);
+    findEnrollment(id);
 
-  const hasAttendance =
-    attendanceRepository.records.some(
-      (record) => record.enrollmentId === id
+    const hasAttendance =
+      attendanceRepository.records.some(
+        (record) => record.enrollmentId === id
+      );
+
+    if (hasAttendance) {
+      throw new ApiError(
+        'Cannot delete an enrollment with attendance records.',
+        'CONFLICT',
+        409
+      );
+    }
+
+    if (
+      resultRepository.results.some(
+        (result) => result.enrollmentId === id
+      )
+    ) {
+      throw new ApiError(
+        'Cannot delete an enrollment with existing results.',
+        'CONFLICT',
+        409
+      );
+    }
+
+    db.enrollments = db.enrollments.filter(
+      (item) => item.id !== id
     );
+  },
 
-  if (hasAttendance) {
-    throw new ApiError(
-      'Cannot delete an enrollment with attendance records.',
-      'CONFLICT',
-      409
-    );
-  }
 
-  db.enrollments = db.enrollments.filter(
-    (item) => item.id !== id
-  );
-},
-
-  
 };

@@ -15,6 +15,9 @@ import {
   getExamStart,
 } from '../schemas/exam.schema';
 
+import { resultRepository } from
+  '../../../mocks/result.repository';
+
 import type {
   Exam,
   ExamDetails,
@@ -372,27 +375,36 @@ export const examService = {
     return structuredClone(populate(exam));
   },
 
-  async deleteExam(id: string): Promise<void> {
-    ensureAdmin();
+async deleteExam(id: string): Promise<void> {
+  ensureAdmin();
 
-    const exam = findExam(id);
+  const exam = findExam(id);
 
-    if (
-      exam.status === 'ONGOING' ||
-      exam.status === 'COMPLETED'
-    ) {
-      throw new ApiError(
-        'Ongoing or completed exams cannot be deleted.',
-        'CONFLICT',
-        409
-      );
-    }
-
-    // Result dependency validation:
-    // To be added in Step 13.20.
-
-    db.exams = db.exams.filter(
-      (item) => item.id !== id
+  if (
+    resultRepository.results.some(
+      (result) => result.examId === id
+    )
+  ) {
+    throw new ApiError(
+      'Cannot delete an exam with existing results.',
+      'CONFLICT',
+      409
     );
-  },
+  }
+
+  if (
+    exam.status === 'ONGOING' ||
+    exam.status === 'COMPLETED'
+  ) {
+    throw new ApiError(
+      'Ongoing or completed exams cannot be deleted.',
+      'CONFLICT',
+      409
+    );
+  }
+
+  db.exams = db.exams.filter(
+    (item) => item.id !== id
+  );
+},
 };

@@ -104,7 +104,7 @@ export const NAVIGATION: Record<
           label: 'Results',
           path: '/admin/results',
           icon: ChartBar,
-          enabled: false,
+          enabled: true,
         },
       ],
     },
