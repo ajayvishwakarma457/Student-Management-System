@@ -67,6 +67,7 @@ function useStudentMutation<T, V>(
 ) {
   const queryClient = useQueryClient();
 
+
   return useMutation({
     mutationFn,
 
@@ -79,6 +80,12 @@ function useStudentMutation<T, V>(
           queryKey: queryKeys.studentProfiles.all,
         }),
       ]);
+
+
+      // NEW: Step 13.17
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.enrollments.all,
+      });
 
       toast.success(message);
     },

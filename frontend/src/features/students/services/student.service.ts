@@ -9,6 +9,9 @@ import { studentRepository as db } from
 import { studentSchema } from
   '../schemas/student.schema';
 
+import { enrollmentRepository } from
+  '../../../mocks/enrollment.repository';
+
 import type {
   Student,
   StudentFilters,
@@ -215,6 +218,19 @@ export const studentService = {
     if (hasProfile) {
       throw new ApiError(
         'Remove the student profile before deleting the student.',
+        'CONFLICT',
+        409
+      );
+    }
+
+    const hasEnrollments =
+      enrollmentRepository.enrollments.some(
+        (enrollment) => enrollment.studentId === id
+      );
+
+    if (hasEnrollments) {
+      throw new ApiError(
+        'Cannot delete a student with existing enrollments.',
         'CONFLICT',
         409
       );

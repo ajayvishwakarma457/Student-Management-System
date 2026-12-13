@@ -81,7 +81,7 @@ export const NAVIGATION: Record<
           label: 'Enrollments',
           path: '/admin/enrollments',
           icon: ClipboardList,
-          enabled: false,
+          enabled: true,
         },
       ],
     },

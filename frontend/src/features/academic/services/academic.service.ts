@@ -25,6 +25,9 @@ import type {
   AcademicOption,
 } from '../types/academic.types';
 
+import { enrollmentRepository } from
+  '../../../mocks/enrollment.repository';
+
 function ensureAdmin() {
   const { user, status } = useAuthStore.getState();
 
@@ -96,11 +99,11 @@ function ensureParent(
 ) {
   const parent = kind === 'courses'
     ? teacherRepository.teachers.find(
-        (item) => item.id === parentId
-      )
+      (item) => item.id === parentId
+    )
     : db.courses.find(
-        (item) => item.id === parentId
-      );
+      (item) => item.id === parentId
+    );
 
   if (!parent) {
     throw new ApiError(
@@ -302,18 +305,18 @@ export const academicService = {
 
     const data = kind === 'courses'
       ? courseSchema.parse({
-          code: values.code,
-          name: values.name,
-          description: values.description,
-          teacherId: values.parentId,
-        })
+        code: values.code,
+        name: values.name,
+        description: values.description,
+        teacherId: values.parentId,
+      })
       : subjectSchema.parse({
-          code: values.code,
-          name: values.name,
-          description: values.description,
-          courseId: values.parentId,
-          credits: values.credits,
-        });
+        code: values.code,
+        name: values.name,
+        description: values.description,
+        courseId: values.parentId,
+        credits: values.credits,
+      });
 
     Object.assign(record, data, {
       updatedAt: new Date().toISOString(),
@@ -380,6 +383,19 @@ export const academicService = {
 
       // Enrollment dependency validation:
       // Step 13.17.
+
+      const hasEnrollments =
+        enrollmentRepository.enrollments.some(
+          (enrollment) => enrollment.courseId === id
+        );
+
+      if (hasEnrollments) {
+        throw new ApiError(
+          'Cannot delete a course with existing enrollments.',
+          'CONFLICT',
+          409
+        );
+      }
 
       db.courses = db.courses.filter(
         (course) => course.id !== id

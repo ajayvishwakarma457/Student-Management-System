@@ -103,6 +103,12 @@ const SubjectListPage = lazy(
   )
 );
 
+const EnrollmentListPage = lazy(
+  () => import(
+    '../features/enrollments/pages/EnrollmentListPage'
+  )
+);
+
 function RootLayout() {
   return (
     <Suspense fallback={<PageLoader />}>
@@ -256,6 +262,11 @@ export const router = createBrowserRouter([
                   {
                     path: 'subjects',
                     element: <SubjectListPage />,
+                  },
+
+                  {
+                    path: 'enrollments',
+                    element: <EnrollmentListPage />,
                   },
 
                 ],
