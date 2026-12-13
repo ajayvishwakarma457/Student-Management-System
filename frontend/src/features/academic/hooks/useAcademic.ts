@@ -128,9 +128,13 @@ function useAcademicMutation<T, V>(
       queryKey: queryKeys.subjects.all,
     }),
 
-    // NEW: Step 13.17
     queryClient.invalidateQueries({
       queryKey: queryKeys.enrollments.all,
+    }),
+
+    // NEW: Step 13.18
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.attendance.all,
     }),
   ]);
 

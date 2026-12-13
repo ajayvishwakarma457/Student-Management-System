@@ -107,27 +107,32 @@ function useEnrollmentMutation<T, V>(
   return useMutation({
     mutationFn,
 
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.enrollments.all,
-        }),
+onSuccess: async () => {
+  await Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.enrollments.all,
+    }),
 
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.students.all,
-        }),
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.students.all,
+    }),
 
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.courses.all,
-        }),
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.courses.all,
+    }),
 
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.dashboard.all,
-        }),
-      ]);
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.dashboard.all,
+    }),
 
-      toast.success(message);
-    },
+    // NEW: Step 13.18
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.attendance.all,
+    }),
+  ]);
+
+  toast.success(message);
+},
 
     onError: (error) => {
       toast.error(error.message);

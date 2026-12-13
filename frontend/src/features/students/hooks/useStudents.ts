@@ -87,6 +87,12 @@ function useStudentMutation<T, V>(
         queryKey: queryKeys.enrollments.all,
       });
 
+
+      // NEW: Step 13.18
+await queryClient.invalidateQueries({
+  queryKey: queryKeys.attendance.all,
+});
+
       toast.success(message);
     },
 

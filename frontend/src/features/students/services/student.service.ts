@@ -12,6 +12,9 @@ import { studentSchema } from
 import { enrollmentRepository } from
   '../../../mocks/enrollment.repository';
 
+import { attendanceRepository } from
+  '../../../mocks/attendance.repository';
+
 import type {
   Student,
   StudentFilters,
@@ -231,6 +234,19 @@ export const studentService = {
     if (hasEnrollments) {
       throw new ApiError(
         'Cannot delete a student with existing enrollments.',
+        'CONFLICT',
+        409
+      );
+    }
+
+    const hasAttendance =
+      attendanceRepository.records.some(
+        (record) => record.studentId === id
+      );
+
+    if (hasAttendance) {
+      throw new ApiError(
+        'Cannot delete a student with attendance records.',
         'CONFLICT',
         409
       );

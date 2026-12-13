@@ -18,6 +18,9 @@ import {
   enrollmentStatusSchema,
 } from '../schemas/enrollment.schema';
 
+import { attendanceRepository } from
+  '../../../mocks/attendance.repository';
+
 import type {
   Enrollment,
   EnrollmentDetails,
@@ -303,6 +306,22 @@ export const enrollmentService = {
       );
     }
 
+
+    const invalidAttendanceDate =
+  attendanceRepository.records.some(
+    (record) =>
+      record.enrollmentId === id &&
+      record.date < data.enrollmentDate
+  );
+
+if (invalidAttendanceDate) {
+  throw new ApiError(
+    'Enrollment date cannot be later than existing attendance.',
+    'CONFLICT',
+    409
+  );
+}
+
     Object.assign(enrollment, data, {
       updatedAt: new Date().toISOString(),
     });
@@ -338,18 +357,30 @@ export const enrollmentService = {
     return structuredClone(populate(enrollment));
   },
 
-  async deleteEnrollment(
-    id: string
-  ): Promise<void> {
-    ensureAdmin();
+async deleteEnrollment(
+  id: string
+): Promise<void> {
+  ensureAdmin();
 
-    findEnrollment(id);
+  findEnrollment(id);
 
-    // Add attendance and result dependency
-    // validation in Steps 13.18 and 13.20.
-
-    db.enrollments = db.enrollments.filter(
-      (item) => item.id !== id
+  const hasAttendance =
+    attendanceRepository.records.some(
+      (record) => record.enrollmentId === id
     );
-  },
+
+  if (hasAttendance) {
+    throw new ApiError(
+      'Cannot delete an enrollment with attendance records.',
+      'CONFLICT',
+      409
+    );
+  }
+
+  db.enrollments = db.enrollments.filter(
+    (item) => item.id !== id
+  );
+},
+
+  
 };

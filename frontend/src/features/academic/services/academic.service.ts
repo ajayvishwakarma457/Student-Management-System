@@ -28,6 +28,9 @@ import type {
 import { enrollmentRepository } from
   '../../../mocks/enrollment.repository';
 
+import { attendanceRepository } from
+  '../../../mocks/attendance.repository';
+
 function ensureAdmin() {
   const { user, status } = useAuthStore.getState();
 
@@ -295,6 +298,22 @@ export const academicService = {
         ? record.teacherId
         : record.courseId;
 
+
+        if (
+  kind === 'subjects' &&
+  values.parentId !== previousParentId &&
+  attendanceRepository.records.some(
+    (record) => record.subjectId === id
+  )
+) {
+  throw new ApiError(
+    'Cannot change the course of a subject with attendance records.',
+    'CONFLICT',
+    409
+  );
+}
+      
+
     ensureUnique(kind, values.code, id);
 
     ensureParent(
@@ -406,6 +425,19 @@ export const academicService = {
 
     // Attendance and exam dependency validation
     // will be added in their respective modules.
+
+    const hasAttendance =
+      attendanceRepository.records.some(
+        (record) => record.subjectId === id
+      );
+
+    if (hasAttendance) {
+      throw new ApiError(
+        'Cannot delete a subject with attendance records.',
+        'CONFLICT',
+        409
+      );
+    }
 
     db.subjects = db.subjects.filter(
       (subject) => subject.id !== id

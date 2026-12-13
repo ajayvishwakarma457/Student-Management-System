@@ -92,7 +92,7 @@ export const NAVIGATION: Record<
           label: 'Attendance',
           path: '/admin/attendance',
           icon: CalendarCheck,
-          enabled: false,
+          enabled: true,
         },
         {
           label: 'Exams',
