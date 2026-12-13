@@ -7,6 +7,7 @@ import App from './App';
 import QueryProvider from './providers/QueryProvider';
 import ThemeProvider from './providers/ThemeProvider';
 import AuthProvider from './providers/AuthProvider';
+import AppErrorBoundary from './components/common/AppErrorBoundary';
 
 import './styles/globals.css';
 
@@ -18,19 +19,21 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <QueryProvider>
-      <ThemeProvider>
-        <AuthProvider>
-          <App />
+    <AppErrorBoundary>
+      <QueryProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <App />
 
-          <Toaster
-            position="top-right"
-            richColors
-            closeButton
-            duration={4000}
-          />
-        </AuthProvider>
-      </ThemeProvider>
-    </QueryProvider>
+            <Toaster
+              position="top-right"
+              richColors
+              closeButton
+              duration={4000}
+            />
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryProvider>
+    </AppErrorBoundary>
   </StrictMode>
 );
