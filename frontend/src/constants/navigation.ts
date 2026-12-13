@@ -57,7 +57,7 @@ export const NAVIGATION: Record<
           label: 'Students',
           path: '/admin/students',
           icon: Users,
-          enabled: false,
+          enabled: true,
         },
         {
           label: 'Teachers',
