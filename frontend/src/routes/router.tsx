@@ -75,6 +75,22 @@ const StudentProfilePage = lazy(
   () => import('../features/student-profiles/pages/StudentProfilePage')
 );
 
+const TeacherListPage = lazy(
+  () => import('../features/teachers/pages/TeacherListPage')
+);
+
+const CreateTeacherPage = lazy(
+  () => import('../features/teachers/pages/CreateTeacherPage')
+);
+
+const EditTeacherPage = lazy(
+  () => import('../features/teachers/pages/EditTeacherPage')
+);
+
+const TeacherDetailsPage = lazy(
+  () => import('../features/teachers/pages/TeacherDetailsPage')
+);
+
 function RootLayout() {
   return (
     <Suspense fallback={<PageLoader />}>
@@ -194,6 +210,29 @@ export const router = createBrowserRouter([
                       {
                         path: ':id/profile',
                         element: <StudentProfilePage />,
+                      },
+                    ],
+                  },
+
+                  {
+                    path: 'teachers',
+
+                    children: [
+                      {
+                        index: true,
+                        element: <TeacherListPage />,
+                      },
+                      {
+                        path: 'create',
+                        element: <CreateTeacherPage />,
+                      },
+                      {
+                        path: ':id',
+                        element: <TeacherDetailsPage />,
+                      },
+                      {
+                        path: ':id/edit',
+                        element: <EditTeacherPage />,
                       },
                     ],
                   },

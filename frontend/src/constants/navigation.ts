@@ -63,7 +63,7 @@ export const NAVIGATION: Record<
           label: 'Teachers',
           path: '/admin/teachers',
           icon: GraduationCap,
-          enabled: false,
+          enabled: true,
         },
         {
           label: 'Courses',
