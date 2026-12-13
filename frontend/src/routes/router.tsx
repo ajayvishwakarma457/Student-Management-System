@@ -193,6 +193,11 @@ const StudentResultsPage = lazy(
   )
 );
 
+const AuditLogListPage = lazy(
+  () => import(
+    '../features/audit-logs/pages/AuditLogListPage'
+  )
+);
 
 
 function RootLayout() {
@@ -368,6 +373,11 @@ export const router = createBrowserRouter([
                   {
                     path: 'results',
                     element: <ResultListPage />,
+                  },
+
+                  {
+                    path: 'audit-logs',
+                    element: <AuditLogListPage />,
                   },
 
                 ],

@@ -110,122 +110,123 @@ export const NAVIGATION: Record<
     },
     {
       title: 'Security',
+
       items: [
         {
           label: 'Audit Logs',
           path: '/admin/audit-logs',
           icon: ShieldCheck,
-          enabled: false,
+          enabled: true,
         },
       ],
     },
   ],
 
   [ROLES.TEACHER]: [
-  {
-    title: 'Overview',
+    {
+      title: 'Overview',
 
-    items: [
-      {
-        label: 'Dashboard',
-        path: '/teacher/dashboard',
-        icon: LayoutDashboard,
-        enabled: true,
-      },
-    ],
-  },
-  {
-    title: 'Academics',
+      items: [
+        {
+          label: 'Dashboard',
+          path: '/teacher/dashboard',
+          icon: LayoutDashboard,
+          enabled: true,
+        },
+      ],
+    },
+    {
+      title: 'Academics',
 
-    items: [
-      {
-        label: 'My Courses',
-        path: '/teacher/courses',
-        icon: BookOpen,
-        enabled: true,
-      },
-      {
-        label: 'My Students',
-        path: '/teacher/students',
-        icon: Users,
-        enabled: true,
-      },
-      {
-        label: 'Attendance',
-        path: '/teacher/attendance',
-        icon: CalendarCheck,
-        enabled: true,
-      },
-      {
-        label: 'Exams',
-        path: '/teacher/exams',
-        icon: FileText,
-        enabled: true,
-      },
-      {
-        label: 'Results',
-        path: '/teacher/results',
-        icon: ChartBar,
-        enabled: true,
-      },
-    ],
-  },
-],
+      items: [
+        {
+          label: 'My Courses',
+          path: '/teacher/courses',
+          icon: BookOpen,
+          enabled: true,
+        },
+        {
+          label: 'My Students',
+          path: '/teacher/students',
+          icon: Users,
+          enabled: true,
+        },
+        {
+          label: 'Attendance',
+          path: '/teacher/attendance',
+          icon: CalendarCheck,
+          enabled: true,
+        },
+        {
+          label: 'Exams',
+          path: '/teacher/exams',
+          icon: FileText,
+          enabled: true,
+        },
+        {
+          label: 'Results',
+          path: '/teacher/results',
+          icon: ChartBar,
+          enabled: true,
+        },
+      ],
+    },
+  ],
 
   [ROLES.STUDENT]: [
-  {
-    title: 'Overview',
+    {
+      title: 'Overview',
 
-    items: [
-      {
-        label: 'Dashboard',
-        path: '/student/dashboard',
-        icon: LayoutDashboard,
-        enabled: true,
-      },
-    ],
-  },
-  {
-    title: 'Academics',
+      items: [
+        {
+          label: 'Dashboard',
+          path: '/student/dashboard',
+          icon: LayoutDashboard,
+          enabled: true,
+        },
+      ],
+    },
+    {
+      title: 'Academics',
 
-    items: [
-      {
-        label: 'My Courses',
-        path: '/student/courses',
-        icon: BookOpen,
-        enabled: true,
-      },
-      {
-        label: 'My Attendance',
-        path: '/student/attendance',
-        icon: CalendarCheck,
-        enabled: true,
-      },
-      {
-        label: 'My Exams',
-        path: '/student/exams',
-        icon: FileText,
-        enabled: true,
-      },
-      {
-        label: 'My Results',
-        path: '/student/results',
-        icon: ChartBar,
-        enabled: true,
-      },
-    ],
-  },
-  {
-    title: 'Account',
+      items: [
+        {
+          label: 'My Courses',
+          path: '/student/courses',
+          icon: BookOpen,
+          enabled: true,
+        },
+        {
+          label: 'My Attendance',
+          path: '/student/attendance',
+          icon: CalendarCheck,
+          enabled: true,
+        },
+        {
+          label: 'My Exams',
+          path: '/student/exams',
+          icon: FileText,
+          enabled: true,
+        },
+        {
+          label: 'My Results',
+          path: '/student/results',
+          icon: ChartBar,
+          enabled: true,
+        },
+      ],
+    },
+    {
+      title: 'Account',
 
-    items: [
-      {
-        label: 'My Profile',
-        path: '/student/profile',
-        icon: User,
-        enabled: true,
-      },
-    ],
-  },
-],
+      items: [
+        {
+          label: 'My Profile',
+          path: '/student/profile',
+          icon: User,
+          enabled: true,
+        },
+      ],
+    },
+  ],
 };
