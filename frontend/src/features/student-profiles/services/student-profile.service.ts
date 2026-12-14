@@ -9,20 +9,20 @@ import { ensureStudentAdmin } from
 import { studentProfileSchema } from
   '../schemas/student-profile.schema';
 
-import '@testing-library/jest-dom/vitest';
+// import '@testing-library/jest-dom/vitest';
 
-import { afterEach } from 'vitest';
+// import { afterEach } from 'vitest';
 
-import { cleanup } from '@testing-library/react';
+// import { cleanup } from '@testing-library/react';
 
 import type {
   StudentProfile,
   StudentProfileInput,
 } from '../types/student-profile.types';
 
-afterEach(() => {
-  cleanup();
-});
+// afterEach(() => {
+//   cleanup();
+// });
 
 function ensureStudentExists(studentId: string) {
   if (!db.students.some(
