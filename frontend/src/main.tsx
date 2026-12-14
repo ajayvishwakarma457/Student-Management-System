@@ -8,6 +8,7 @@ import QueryProvider from './providers/QueryProvider';
 import ThemeProvider from './providers/ThemeProvider';
 import AuthProvider from './providers/AuthProvider';
 import AppErrorBoundary from './components/common/AppErrorBoundary';
+import { reportWebVitals } from './utils/report-web-vitals';
 
 import './styles/globals.css';
 
@@ -37,3 +38,7 @@ createRoot(rootElement).render(
     </AppErrorBoundary>
   </StrictMode>
 );
+
+if (import.meta.env.DEV) {
+  reportWebVitals();
+}
