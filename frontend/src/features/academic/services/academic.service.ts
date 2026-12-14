@@ -406,6 +406,7 @@ export const academicService = {
 
     findRecord(kind, id);
 
+    // Course deletion
     if (kind === 'courses') {
       const hasSubjects = db.subjects.some(
         (subject) => subject.courseId === id
@@ -418,9 +419,6 @@ export const academicService = {
           409
         );
       }
-
-      // Enrollment dependency validation:
-      // Step 13.17.
 
       const hasEnrollments =
         enrollmentRepository.enrollments.some(
@@ -436,29 +434,16 @@ export const academicService = {
       }
 
       const hasExams = examRepository.exams.some(
-  (exam) => exam.courseId === id
-);
+        (exam) => exam.courseId === id
+      );
 
-if (hasExams) {
-  throw new ApiError(
-    'Cannot delete a course with existing exams.',
-    'CONFLICT',
-    409
-  );
-}
-
-
-const hasSubjectExams = examRepository.exams.some(
-  (exam) => exam.subjectId === id
-);
-
-if (hasSubjectExams) {
-  throw new ApiError(
-    'Cannot delete a subject with existing exams.',
-    'CONFLICT',
-    409
-  );
-}
+      if (hasExams) {
+        throw new ApiError(
+          'Cannot delete a course with existing exams.',
+          'CONFLICT',
+          409
+        );
+      }
 
       db.courses = db.courses.filter(
         (course) => course.id !== id
@@ -467,9 +452,7 @@ if (hasSubjectExams) {
       return;
     }
 
-    // Attendance and exam dependency validation
-    // will be added in their respective modules.
-
+    // Subject deletion
     const hasAttendance =
       attendanceRepository.records.some(
         (record) => record.subjectId === id
@@ -478,6 +461,18 @@ if (hasSubjectExams) {
     if (hasAttendance) {
       throw new ApiError(
         'Cannot delete a subject with attendance records.',
+        'CONFLICT',
+        409
+      );
+    }
+
+    const hasSubjectExams = examRepository.exams.some(
+      (exam) => exam.subjectId === id
+    );
+
+    if (hasSubjectExams) {
+      throw new ApiError(
+        'Cannot delete a subject with existing exams.',
         'CONFLICT',
         409
       );
