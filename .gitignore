@@ -25,3 +25,9 @@ logs/
 # Database backups
 backups/
 dump/
+
+
+# Testing reports
+coverage/
+playwright-report/
+test-results/

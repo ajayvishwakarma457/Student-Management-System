@@ -1,29 +1,47 @@
 
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import tailwindcss from '@tailwindcss/vite';
 
-import { visualizer } from 'rollup-plugin-visualizer';
+export default defineConfig({
+  plugins: [react()],
 
-export default defineConfig(() => ({
-  plugins: [
-    react(),
-    tailwindcss(),
+  test: {
+    environment: 'jsdom',
 
-    ...(process.env.ANALYZE === 'true'
-      ? [
-          visualizer({
-            filename: 'reports/bundle-report.html',
-            template: 'treemap',
-            gzipSize: true,
-            brotliSize: true,
-            open: false,
-          }),
-        ]
-      : []),
-  ],
+    globals: false,
 
-  build: {
-    sourcemap: false,
+    setupFiles: ['./tests/setup.ts'],
+
+    include: [
+      'tests/**/*.{test,spec}.{ts,tsx}',
+    ],
+
+    exclude: [
+      'node_modules',
+      'dist',
+      'tests/e2e/**',
+    ],
+
+    clearMocks: true,
+    restoreMocks: true,
+
+    coverage: {
+      provider: 'v8',
+
+      reporter: [
+        'text',
+        'html',
+        'lcov',
+      ],
+
+      reportsDirectory: './coverage',
+
+      include: ['src/**/*.{ts,tsx}'],
+
+      exclude: [
+        'src/**/*.d.ts',
+        'src/main.tsx',
+      ],
+    },
   },
-}));
+});
