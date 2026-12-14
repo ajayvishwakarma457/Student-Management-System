@@ -69,7 +69,7 @@ describe('Authentication workflow', () => {
   it.each(['admin', 'teacher', 'student'] as const)('logs in as %s and redirects', async (role) => {
     const user = userEvent.setup();
     renderWorkflow();
-    await user.click(screen.getByRole('button', { name: role, exact: true }));
+    await user.click(screen.getByRole('button', { name: role }));
     expect(email()).toHaveValue(`${role}@example.com`);
     expect(password()).toHaveValue(MOCK_PASSWORD);
     await user.click(submit());
@@ -97,7 +97,7 @@ describe('Authentication workflow', () => {
     try {
       const user = userEvent.setup();
       renderWorkflow();
-      await user.click(screen.getByRole('button', { name: 'admin', exact: true }));
+      await user.click(screen.getByRole('button', { name: 'admin'}));
       await user.click(submit());
       const pending = await screen.findByRole('button', { name: 'Signing in...' });
       expect(pending).toBeDisabled();
