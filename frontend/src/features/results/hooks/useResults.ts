@@ -119,14 +119,6 @@ function useResultMutation<T, V>(
         }),
       ]);
 
-      await queryClient.invalidateQueries({
-  queryKey: queryKeys.teacherPortal.all,
-});
-
-await queryClient.invalidateQueries({
-  queryKey: queryKeys.studentPortal.all,
-});
-
       toast.success(message);
     },
 
