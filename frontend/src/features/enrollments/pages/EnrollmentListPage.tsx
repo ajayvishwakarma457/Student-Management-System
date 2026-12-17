@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 import {
   Plus,
@@ -64,9 +65,13 @@ const inputClass =
   'rounded-input border bg-surface px-3 py-2';
 
 export default function EnrollmentListPage() {
-  const [view, setView] = useState<View>({
-    type: 'list',
-  });
+  const location = useLocation();
+
+  const [view, setView] = useState<View>(() => ({
+    type: location.state?.openCreate === true
+      ? 'create'
+      : 'list',
+  }));
 
   const [filters, setFilters] =
     useState<EnrollmentFilters>({

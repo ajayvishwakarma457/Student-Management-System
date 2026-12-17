@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 import {
   Plus,
@@ -62,9 +63,13 @@ export default function AcademicManagementPage({
   const entity =
     kind === 'courses' ? 'Course' : 'Subject';
 
-  const [view, setView] = useState<View>({
-    type: 'list',
-  });
+  const location = useLocation();
+
+  const [view, setView] = useState<View>(() => ({
+    type: location.state?.openCreate === true
+      ? 'create'
+      : 'list',
+  }));
 
   const [filters, setFilters] =
     useState<AcademicFilters>({

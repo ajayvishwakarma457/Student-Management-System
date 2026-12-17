@@ -36,13 +36,15 @@ const actions = [
   },
   {
     label: 'Create Course',
-    path: '/admin/courses/create',
+    path: '/admin/courses',
+    openCreate: true,
     modulePath: '/admin/courses',
     icon: BookOpen,
   },
   {
     label: 'Schedule Exam',
-    path: '/admin/exams/create',
+    path: '/admin/exams',
+    openCreate: true,
     modulePath: '/admin/exams',
     icon: FilePlus,
   },
@@ -54,7 +56,8 @@ const actions = [
   },
   {
     label: 'Create Enrollment',
-    path: '/admin/enrollments/create',
+    path: '/admin/enrollments',
+    openCreate: true,
     modulePath: '/admin/enrollments',
     icon: ClipboardList,
   },
@@ -93,7 +96,14 @@ export default function QuickActions() {
                     ? action.label
                     : 'Coming soon'
                 }
-                onClick={() => navigate(action.path)}
+                onClick={() =>
+                  navigate(
+                    action.path,
+                    action.openCreate
+                      ? { state: { openCreate: true } }
+                      : undefined
+                  )
+                }
                 className="h-auto flex-col gap-2 whitespace-normal py-4"
               >
                 <Icon

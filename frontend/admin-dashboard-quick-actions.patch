@@ -1,0 +1,121 @@
+--- a/src/features/dashboard/components/QuickActions.tsx
++++ b/src/features/dashboard/components/QuickActions.tsx
+@@ -36,13 +36,15 @@
+   },
+   {
+     label: 'Create Course',
+-    path: '/admin/courses/create',
++    path: '/admin/courses',
++    openCreate: true,
+     modulePath: '/admin/courses',
+     icon: BookOpen,
+   },
+   {
+     label: 'Schedule Exam',
+-    path: '/admin/exams/create',
++    path: '/admin/exams',
++    openCreate: true,
+     modulePath: '/admin/exams',
+     icon: FilePlus,
+   },
+@@ -54,7 +56,8 @@
+   },
+   {
+     label: 'Create Enrollment',
+-    path: '/admin/enrollments/create',
++    path: '/admin/enrollments',
++    openCreate: true,
+     modulePath: '/admin/enrollments',
+     icon: ClipboardList,
+   },
+@@ -93,7 +96,14 @@
+                     ? action.label
+                     : 'Coming soon'
+                 }
+-                onClick={() => navigate(action.path)}
++                onClick={() =>
++                  navigate(
++                    action.path,
++                    action.openCreate
++                      ? { state: { openCreate: true } }
++                      : undefined
++                  )
++                }
+                 className="h-auto flex-col gap-2 whitespace-normal py-4"
+               >
+                 <Icon
+--- a/src/features/academic/components/AcademicManagementPage.tsx
++++ b/src/features/academic/components/AcademicManagementPage.tsx
+@@ -1,4 +1,5 @@
+ import { useState } from 'react';
++import { useLocation } from 'react-router-dom';
+ 
+ import {
+   Plus,
+@@ -62,9 +63,13 @@
+   const entity =
+     kind === 'courses' ? 'Course' : 'Subject';
+ 
+-  const [view, setView] = useState<View>({
+-    type: 'list',
+-  });
++  const location = useLocation();
++
++  const [view, setView] = useState<View>(() => ({
++    type: location.state?.openCreate === true
++      ? 'create'
++      : 'list',
++  }));
+ 
+   const [filters, setFilters] =
+     useState<AcademicFilters>({
+--- a/src/features/exams/pages/ExamListPage.tsx
++++ b/src/features/exams/pages/ExamListPage.tsx
+@@ -1,4 +1,5 @@
+ import { useState } from 'react';
++import { useLocation } from 'react-router-dom';
+ 
+ import {
+   Plus,
+@@ -64,9 +65,13 @@
+   'rounded-input border bg-surface px-3 py-2';
+ 
+ export default function ExamListPage() {
+-  const [view, setView] = useState<View>({
+-    type: 'list',
+-  });
++  const location = useLocation();
++
++  const [view, setView] = useState<View>(() => ({
++    type: location.state?.openCreate === true
++      ? 'create'
++      : 'list',
++  }));
+ 
+   const [filters, setFilters] =
+     useState<ExamFilters>({
+--- a/src/features/enrollments/pages/EnrollmentListPage.tsx
++++ b/src/features/enrollments/pages/EnrollmentListPage.tsx
+@@ -1,4 +1,5 @@
+ import { useState } from 'react';
++import { useLocation } from 'react-router-dom';
+ 
+ import {
+   Plus,
+@@ -64,9 +65,13 @@
+   'rounded-input border bg-surface px-3 py-2';
+ 
+ export default function EnrollmentListPage() {
+-  const [view, setView] = useState<View>({
+-    type: 'list',
+-  });
++  const location = useLocation();
++
++  const [view, setView] = useState<View>(() => ({
++    type: location.state?.openCreate === true
++      ? 'create'
++      : 'list',
++  }));
+ 
+   const [filters, setFilters] =
+     useState<EnrollmentFilters>({
