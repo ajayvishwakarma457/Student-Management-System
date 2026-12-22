@@ -1,0 +1,125 @@
+import { apiClient } from '../lib/axios';
+
+import type {
+  LoginApiRequest,
+  LoginApiResponse,
+  LoginApiData,
+  CurrentUserApiResponse,
+  CurrentUserApiData,
+  LogoutApiRequest,
+  LogoutApiResponse,
+  ChangePasswordApiRequest,
+  ChangePasswordApiResponse,
+  LogoutAllApiResponse,
+} from '../types/auth-api.types';
+
+// ==========================================
+// Authentication API Service
+// ==========================================
+
+export const authApiService = {
+  // ========================================
+  // Login
+  // ========================================
+
+  async login(
+    payload: LoginApiRequest
+  ): Promise<LoginApiData> {
+    const { data } =
+      await apiClient.post<LoginApiResponse>(
+        '/auth/login',
+        payload
+      );
+
+    if (
+      data?.success !== true ||
+      typeof data.data?.accessToken !== 'string' ||
+      !data.data.accessToken.trim() ||
+      typeof data.data?.refreshToken !== 'string' ||
+      !data.data.refreshToken.trim() ||
+      !data.data.user
+    ) {
+      throw new Error('Invalid login response.');
+    }
+
+    return data.data;
+  },
+
+  // ========================================
+  // Get Current Authenticated User
+  // ========================================
+
+  async getCurrentUser(): Promise<CurrentUserApiData> {
+    const { data } =
+      await apiClient.get<CurrentUserApiResponse>(
+        '/auth/me'
+      );
+
+    if (data?.success !== true || !data.data) {
+      throw new Error(
+        'Unable to retrieve authenticated user.'
+      );
+    }
+
+    return data.data;
+  },
+
+  // ========================================
+  // Logout
+  // ========================================
+
+  async logout(
+    payload: LogoutApiRequest
+  ): Promise<LogoutApiResponse> {
+    const { data } =
+      await apiClient.post<LogoutApiResponse>(
+        '/auth/logout',
+        payload
+      );
+
+    if (data?.success !== true) {
+      throw new Error('Unable to logout.');
+    }
+
+    return data;
+  },
+
+  // ========================================
+  // Change Password
+  // ========================================
+
+  async changePassword(
+    payload: ChangePasswordApiRequest
+  ): Promise<ChangePasswordApiResponse> {
+    const { data } =
+      await apiClient.post<ChangePasswordApiResponse>(
+        '/auth/change-password',
+        payload
+      );
+
+    if (data?.success !== true) {
+      throw new Error('Unable to change password.');
+    }
+
+    return data;
+  },
+
+  // ========================================
+  // Logout All Sessions
+  // ========================================
+
+  async logoutAll(): Promise<LogoutAllApiResponse> {
+    const { data } =
+      await apiClient.post<LogoutAllApiResponse>(
+        '/auth/logout-all'
+      );
+
+    if (data?.success !== true) {
+      throw new Error(
+        'Unable to logout all sessions.'
+      );
+    }
+
+    return data;
+  },
+};
