@@ -341,6 +341,7 @@ describe('TanStack Query hooks', () => {
   it('should expose mutation errors', async () => {
     const createStudent = vi.fn(
       async (_student: Student): Promise<Student> => {
+        void _student;
         throw new Error('Student already exists');
       }
     );

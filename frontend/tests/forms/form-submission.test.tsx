@@ -153,7 +153,9 @@ const getSubmitButton = () =>
 
 const createSubmitHandler = () =>
   vi.fn(
-    async (_values: LoginFormValues) => {}
+    async (_values: LoginFormValues) => {
+  void _values;
+}
   );
 
 async function fillValidForm(
@@ -357,11 +359,14 @@ describe('Form submission integration', () => {
     let resolveSubmission!: () => void;
 
     const onSubmit = vi.fn(
-      (_values: LoginFormValues) =>
-        new Promise<void>((resolve) => {
-          resolveSubmission = resolve;
-        })
-    );
+  (_values: LoginFormValues) => {
+    void _values;
+
+    return new Promise<void>((resolve) => {
+      resolveSubmission = resolve;
+    });
+  }
+);
 
     render(<TestForm onSubmit={onSubmit} />);
 
@@ -418,10 +423,12 @@ describe('Form submission integration', () => {
     const user = userEvent.setup();
 
     const onSubmit = vi.fn(
-      async (_values: LoginFormValues) => {
-        throw new Error('Request failed');
-      }
-    );
+  async (_values: LoginFormValues) => {
+    void _values;
+
+    throw new Error('Request failed');
+  }
+);
 
     render(<TestForm onSubmit={onSubmit} />);
 

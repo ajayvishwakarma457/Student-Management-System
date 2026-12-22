@@ -1,8 +1,8 @@
-
 import axios from 'axios';
 
 import { env } from '../config/env';
 import { ApiError, normalizeApiError } from '../utils/api-error';
+import { tokenService } from '../services/token.service';
 
 export const apiClient = axios.create({
   baseURL: env.API_BASE_URL,
@@ -22,15 +22,22 @@ export const apiClient = axios.create({
 // Request interceptor
 apiClient.interceptors.request.use(
   (config) => {
-    // Real JWT authentication will be added
-    // after backend Step 12 is implemented.
-
     // Block live API requests in mock mode.
     if (env.ENABLE_MOCK_AUTH) {
       throw new ApiError(
         'Live API requests are disabled in mock mode.',
         'FORBIDDEN',
         403
+      );
+    }
+
+    // Attach JWT access token.
+    const accessToken = tokenService.getAccessToken();
+
+    if (accessToken) {
+      config.headers.set(
+        'Authorization',
+        `Bearer ${accessToken}`
       );
     }
 
