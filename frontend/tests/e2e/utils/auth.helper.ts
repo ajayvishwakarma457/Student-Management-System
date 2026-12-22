@@ -11,8 +11,27 @@ export async function loginAs(page: Page, role: Role) {
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await expectDashboard(page, role);
 }
+
 export async function logout(page: Page) {
-  await page.getByRole('button', { name: 'Open account menu' }).click();
-  await page.getByRole('menuitem', { name: 'Logout', exact: true }).click();
+  // Wait for visible Sonner toast notifications to disappear.
+  await page
+    .locator('[data-sonner-toast][data-visible="true"]')
+    .first()
+    .waitFor({
+      state: 'hidden',
+      timeout: 15000,
+    });
+
+  await page.getByRole('button', {
+    name: 'Open account menu',
+  }).click({
+    timeout: 15000,
+  });
+
+  await page.getByRole('menuitem', {
+    name: 'Logout',
+    exact: true,
+  }).click();
+
   await expectLoginPage(page);
 }
