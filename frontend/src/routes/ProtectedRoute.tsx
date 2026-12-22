@@ -6,7 +6,6 @@ import {
 
 import { useAuthStore } from '../stores';
 import { ROUTES } from '../constants/routes';
-import { env } from '../config/env';
 
 export default function ProtectedRoute() {
   const user = useAuthStore(
@@ -20,7 +19,6 @@ export default function ProtectedRoute() {
   const location = useLocation();
 
   if (
-    !env.ENABLE_MOCK_AUTH ||
     status !== 'authenticated' ||
     !user
   ) {

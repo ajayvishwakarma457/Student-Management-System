@@ -1,4 +1,5 @@
 import type { Role } from '../constants/roles';
+import type { AuthTokens } from '../services/token.service';
 
 export interface AuthUser {
   id: string;
@@ -15,6 +16,7 @@ export interface LoginCredentials {
 export interface AuthSession {
   user: AuthUser;
   expiresAt: number;
+  tokens?: AuthTokens;
 }
 
 export type AuthStatus =

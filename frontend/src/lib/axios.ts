@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { InternalAxiosRequestConfig } from 'axios';
+import { useAuthStore } from '../stores/auth.store';
 
 import { env } from '../config/env';
 import {
@@ -169,11 +170,28 @@ apiClient.interceptors.response.use(
           );
 
           return apiClient.request(originalRequest);
-        } catch {
-          return Promise.reject(
-            normalizeApiError(error)
-          );
-        }
+        } 
+        
+        catch {
+  const currentSessionId =
+    tokenService.getSessionId();
+
+  if (
+    !tokenService.hasTokens() &&
+    sessionId !== undefined &&
+    currentSessionId === sessionId + 1 &&
+    useAuthStore.getState().status ===
+      'authenticated'
+  ) {
+    await useAuthStore
+      .getState()
+      .logout('expired');
+  }
+
+  return Promise.reject(
+    normalizeApiError(error)
+  );
+}
       }
     }
 

@@ -184,14 +184,14 @@ describe('Authentication store', () => {
 
   // 8. Mock authentication disabled
 
-  it('should reject login when mock authentication is disabled', async () => {
+  it('should reject login without JWT tokens in real API mode', async () => {
     mocks.env.ENABLE_MOCK_AUTH = false;
 
     await expect(
-      getState().setSession(createSession())
-    ).rejects.toThrow(
-      'Mock authentication is disabled.'
-    );
+  getState().setSession(createSession())
+).rejects.toThrow(
+  'Authentication tokens are required.'
+);
 
     expectUnauthenticated();
 
