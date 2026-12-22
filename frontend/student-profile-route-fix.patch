@@ -1,0 +1,24 @@
+--- a/src/routes/router.tsx
++++ b/src/routes/router.tsx
+@@ -190,6 +190,12 @@
+ const StudentResultsPage = lazy(
+   () => import(
+     '../features/student-portal/pages/StudentResultsPage'
++  )
++);
++
++const StudentPortalProfilePage = lazy(
++  () => import(
++    '../features/student-portal/pages/StudentProfilePage'
+   )
+ );
+ 
+@@ -470,7 +476,7 @@
+         },
+         {
+           path: 'profile',
+-          element: <StudentProfilePage />,
++          element: <StudentPortalProfilePage />,
+         },
+       ],
+     },

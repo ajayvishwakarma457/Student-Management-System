@@ -193,6 +193,12 @@ const StudentResultsPage = lazy(
   )
 );
 
+const StudentPortalProfilePage = lazy(
+  () => import(
+    '../features/student-portal/pages/StudentProfilePage'
+  )
+);
+
 const AuditLogListPage = lazy(
   () => import(
     '../features/audit-logs/pages/AuditLogListPage'
@@ -470,7 +476,7 @@ export const router = createBrowserRouter([
         },
         {
           path: 'profile',
-          element: <StudentProfilePage />,
+          element: <StudentPortalProfilePage />,
         },
       ],
     },
