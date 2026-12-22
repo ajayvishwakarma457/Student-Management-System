@@ -4,8 +4,8 @@ export interface AuthTokens {
 }
 
 let tokens: AuthTokens | null = null;
-
 let sessionRevision = 0;
+let sessionId = 0;
 
 export const tokenService = {
   setTokens(newTokens: AuthTokens): void {
@@ -18,6 +18,7 @@ export const tokenService = {
 
     tokens = { ...newTokens };
     sessionRevision++;
+    sessionId++;
   },
 
   getAccessToken(): string | null {
@@ -36,6 +37,10 @@ export const tokenService = {
     return sessionRevision;
   },
 
+  getSessionId(): number {
+    return sessionId;
+  },
+
   replaceTokens(
     newTokens: AuthTokens,
     expectedRevision: number
@@ -47,7 +52,15 @@ export const tokenService = {
       return false;
     }
 
-    this.setTokens(newTokens);
+    if (
+      !newTokens.accessToken?.trim() ||
+      !newTokens.refreshToken?.trim()
+    ) {
+      throw new Error('Invalid authentication tokens.');
+    }
+
+    tokens = { ...newTokens };
+    sessionRevision++;
 
     return true;
   },
@@ -55,5 +68,6 @@ export const tokenService = {
   clearTokens(): void {
     tokens = null;
     sessionRevision++;
+    sessionId++;
   },
 };
