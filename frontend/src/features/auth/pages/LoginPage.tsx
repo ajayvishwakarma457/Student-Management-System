@@ -1,4 +1,5 @@
-import { useState } from 'react';
+
+import { useRef, useState } from 'react';
 
 import { useForm } from 'react-hook-form';
 
@@ -33,6 +34,8 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] =
     useState(false);
 
+  const submittingRef = useRef(false);
+
   const {
     register,
     handleSubmit,
@@ -56,16 +59,26 @@ export default function LoginPage() {
   const busy =
     isSubmitting || isLoggingIn;
 
+  // ========================================
+  // Login Form Submission
+  // ========================================
+
   async function onSubmit(
     values: LoginFormValues
   ) {
+    if (submittingRef.current) {
+      return;
+    }
+
+    submittingRef.current = true;
+
     clearErrors('root');
 
     try {
       await login(values);
 
       reset();
-    } catch (error) {
+    } catch (error: unknown) {
       setError('root', {
         message:
           error instanceof ApiError
@@ -76,10 +89,25 @@ export default function LoginPage() {
       resetLogin();
 
       setValue('password', '');
+
+      setShowPassword(false);
+
+      submittingRef.current = false;
     }
   }
 
+  // ========================================
+  // Development Demo Accounts
+  // ========================================
+
   function fillDemoAccount(email: string) {
+    if (
+      !env.IS_DEVELOPMENT ||
+      !env.ENABLE_MOCK_AUTH
+    ) {
+      return;
+    }
+
     clearErrors();
 
     setValue('email', email, {
@@ -90,6 +118,10 @@ export default function LoginPage() {
       shouldValidate: true,
     });
   }
+
+  // ========================================
+  // Login Page UI
+  // ========================================
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-4">
@@ -108,6 +140,8 @@ export default function LoginPage() {
           Sign in to your account
         </p>
 
+        {/* Session Expiration Message */}
+
         {sessionEndReason === 'expired' && (
           <div
             role="alert"
@@ -118,139 +152,156 @@ export default function LoginPage() {
           </div>
         )}
 
-        {env.ENABLE_MOCK_AUTH ? (
-          <>
-            <form
-              noValidate
-              onSubmit={handleSubmit(onSubmit)}
-              className="mt-8 space-y-5"
+        {/* Login Form - Available in Both Modes */}
+
+        <form
+  noValidate
+  onSubmit={(event) => {
+    void handleSubmit(onSubmit)(event);
+  }}
+  className="mt-8 space-y-5"
+>
+
+          {/* Email Field */}
+
+          <div>
+            <label
+              htmlFor="email"
+              className="mb-2 block text-sm font-medium"
             >
+              Email address
+            </label>
 
-              <div>
-                <label
-                  htmlFor="email"
-                  className="mb-2 block text-sm font-medium"
-                >
-                  Email address
-                </label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="username"
+              disabled={busy}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={
+                errors.email
+                  ? 'email-error'
+                  : undefined
+              }
+              placeholder="Enter your email"
+              {...register('email')}
+              className="w-full rounded-input border bg-background px-4 py-3"
+            />
 
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="username"
-                  disabled={busy}
-                  aria-invalid={Boolean(errors.email)}
-                  aria-describedby={
-                    errors.email
-                      ? 'email-error'
-                      : undefined
-                  }
-                  placeholder="Enter your email"
-                  {...register('email')}
-                  className="w-full rounded-input border bg-background px-4 py-3"
-                />
+            {errors.email && (
+              <p
+                id="email-error"
+                className="mt-1 text-sm text-danger"
+              >
+                {errors.email.message}
+              </p>
+            )}
+          </div>
 
-                {errors.email && (
-                  <p
-                    id="email-error"
-                    className="mt-1 text-sm text-danger"
-                  >
-                    {errors.email.message}
-                  </p>
-                )}
-              </div>
+          {/* Password Field */}
 
-              <div>
-                <label
-                  htmlFor="password"
-                  className="mb-2 block text-sm font-medium"
-                >
-                  Password
-                </label>
+          <div>
+            <label
+              htmlFor="password"
+              className="mb-2 block text-sm font-medium"
+            >
+              Password
+            </label>
 
-                <div className="relative">
+            <div className="relative">
 
-                  <input
-                    id="password"
-                    type={
-                      showPassword
-                        ? 'text'
-                        : 'password'
-                    }
-                    autoComplete="current-password"
-                    disabled={busy}
-                    aria-invalid={
-                      Boolean(errors.password)
-                    }
-                    aria-describedby={
-                      errors.password
-                        ? 'password-error'
-                        : undefined
-                    }
-                    placeholder="Enter your password"
-                    {...register('password')}
-                    className="w-full rounded-input border bg-background px-4 py-3 pr-12"
-                  />
-
-                  <button
-                    type="button"
-                    aria-label={
-                      showPassword
-                        ? 'Hide password'
-                        : 'Show password'
-                    }
-                    onClick={() =>
-                      setShowPassword(
-                        (value) => !value
-                      )
-                    }
-                    className="absolute inset-y-0 right-3 flex items-center text-muted"
-                  >
-                    {showPassword
-                      ? <EyeOff size={18} />
-                      : <Eye size={18} />
-                    }
-                  </button>
-
-                </div>
-
-                {errors.password && (
-                  <p
-                    id="password-error"
-                    className="mt-1 text-sm text-danger"
-                  >
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
-
-              {errors.root?.message && (
-                <p
-                  role="alert"
-                  className="rounded-button border border-danger p-3 text-sm text-danger"
-                >
-                  {errors.root.message}
-                </p>
-              )}
+              <input
+                id="password"
+                type={
+                  showPassword
+                    ? 'text'
+                    : 'password'
+                }
+                autoComplete="current-password"
+                disabled={busy}
+                aria-invalid={
+                  Boolean(errors.password)
+                }
+                aria-describedby={
+                  errors.password
+                    ? 'password-error'
+                    : undefined
+                }
+                placeholder="Enter your password"
+                {...register('password')}
+                className="w-full rounded-input border bg-background px-4 py-3 pr-12"
+              />
 
               <button
-                type="submit"
+                type="button"
                 disabled={busy}
-                className="flex w-full items-center justify-center gap-2 rounded-button bg-primary-600 px-4 py-3 font-medium text-white"
+                aria-label={
+                  showPassword
+                    ? 'Hide password'
+                    : 'Show password'
+                }
+                onClick={() =>
+                  setShowPassword(
+                    (value) => !value
+                  )
+                }
+                className="absolute inset-y-0 right-3 flex items-center text-muted"
               >
-                {busy && (
-                  <LoaderCircle
-                    className="size-5 animate-spin"
-                  />
-                )}
-
-                {busy
-                  ? 'Signing in...'
-                  : 'Sign In'}
+                {showPassword
+                  ? <EyeOff size={18} />
+                  : <Eye size={18} />
+                }
               </button>
 
-            </form>
+            </div>
 
+            {errors.password && (
+              <p
+                id="password-error"
+                className="mt-1 text-sm text-danger"
+              >
+                {errors.password.message}
+              </p>
+            )}
+          </div>
+
+          {/* Authentication Error */}
+
+          {errors.root?.message && (
+            <p
+              role="alert"
+              className="rounded-button border border-danger p-3 text-sm text-danger"
+            >
+              {errors.root.message}
+            </p>
+          )}
+
+          {/* Login Button */}
+
+          <button
+            type="submit"
+            disabled={busy}
+            aria-busy={busy}
+            className="flex w-full items-center justify-center gap-2 rounded-button bg-primary-600 px-4 py-3 font-medium text-white"
+          >
+            {busy && (
+              <LoaderCircle
+                className="size-5 animate-spin"
+                aria-hidden="true"
+              />
+            )}
+
+            {busy
+              ? 'Signing in...'
+              : 'Sign In'}
+          </button>
+
+        </form>
+
+        {/* Demo Accounts - Development Mock Mode Only */}
+
+        {env.IS_DEVELOPMENT &&
+          env.ENABLE_MOCK_AUTH && (
             <div className="mt-6 border-t pt-6">
 
               <p className="mb-3 text-sm font-medium">
@@ -287,15 +338,7 @@ export default function LoginPage() {
               </p>
 
             </div>
-          </>
-        ) : (
-          <p
-            role="status"
-            className="mt-6 text-center text-muted"
-          >
-            Authentication is currently unavailable.
-          </p>
-        )}
+          )}
 
       </section>
 
