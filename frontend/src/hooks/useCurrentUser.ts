@@ -5,13 +5,34 @@ import { authApiService } from '../services/auth.service';
 import { tokenService } from '../services/token.service';
 import { useAuthStore } from '../stores/auth.store';
 
+import type { AuthUser } from '../types/auth.types';
+
+// ==========================================
+// Current User Query Result
+// ==========================================
+
+export interface CurrentUserQueryResult {
+  user: AuthUser;
+  sessionId: number;
+}
+
+// ==========================================
+// Current User Hook
+// ==========================================
+
 export function useCurrentUser() {
-  const status = useAuthStore((state) => state.status);
+  const status = useAuthStore(
+    (state) => state.status
+  );
 
   const sessionId = tokenService.getSessionId();
 
-  return useQuery({
-    queryKey: ['auth', 'current-user', sessionId],
+  return useQuery<CurrentUserQueryResult>({
+    queryKey: [
+      'auth',
+      'current-user',
+      sessionId,
+    ],
 
     queryFn: async ({ signal }) => {
       if (
@@ -19,19 +40,27 @@ export function useCurrentUser() {
         !tokenService.hasTokens() ||
         tokenService.getSessionId() !== sessionId
       ) {
-        throw new Error('Invalid authentication session.');
+        throw new Error(
+          'Invalid authentication session.'
+        );
       }
 
-      const user = await authApiService.getCurrentUser();
+      const user =
+        await authApiService.getCurrentUser();
 
       if (
         signal.aborted ||
         tokenService.getSessionId() !== sessionId
       ) {
-        throw new Error('Authentication session changed.');
+        throw new Error(
+          'Authentication session changed.'
+        );
       }
 
-      return user;
+      return {
+        user,
+        sessionId,
+      };
     },
 
     enabled:
