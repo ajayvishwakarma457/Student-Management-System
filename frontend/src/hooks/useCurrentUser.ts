@@ -46,7 +46,7 @@ export function useCurrentUser() {
       }
 
       const user =
-        await authApiService.getCurrentUser();
+  await authApiService.getCurrentUser(signal);
 
       if (
         signal.aborted ||

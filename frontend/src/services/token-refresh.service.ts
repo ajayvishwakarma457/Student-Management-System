@@ -2,7 +2,12 @@ import axios from 'axios';
 
 import { env } from '../config/env';
 import { tokenService } from './token.service';
+
 import type { AuthTokens } from './token.service';
+
+// ==========================================
+// Refresh API Response
+// ==========================================
 
 interface RefreshResponse {
   success: boolean;
@@ -14,6 +19,31 @@ interface RefreshOperation {
   revision: number;
   promise: Promise<string>;
 }
+
+// ==========================================
+// Refresh Error Classification
+// ==========================================
+
+export type RefreshFailureReason =
+  | 'INVALID_SESSION'
+  | 'TEMPORARY_FAILURE'
+  | 'INVALID_RESPONSE'
+  | 'SESSION_CHANGED';
+
+export class TokenRefreshError extends Error {
+  constructor(
+    public readonly reason: RefreshFailureReason,
+    message: string,
+    public readonly statusCode?: number
+  ) {
+    super(message);
+    this.name = 'TokenRefreshError';
+  }
+}
+
+// ==========================================
+// Dedicated Refresh Client
+// ==========================================
 
 const refreshClient = axios.create({
   baseURL: env.API_BASE_URL,
@@ -29,72 +59,145 @@ const refreshClient = axios.create({
 
 let activeRefresh: RefreshOperation | null = null;
 
+// ==========================================
+// Classify Refresh Failure
+// ==========================================
+
+function classifyRefreshError(
+  error: unknown
+): TokenRefreshError {
+  if (error instanceof TokenRefreshError) {
+    return error;
+  }
+
+  if (axios.isAxiosError(error)) {
+    const statusCode = error.response?.status;
+
+    if (statusCode === 401) {
+      return new TokenRefreshError(
+        'INVALID_SESSION',
+        'Authentication session has expired.',
+        statusCode
+      );
+    }
+
+    return new TokenRefreshError(
+      'TEMPORARY_FAILURE',
+      'Unable to refresh authentication session.',
+      statusCode
+    );
+  }
+
+  return new TokenRefreshError(
+    'TEMPORARY_FAILURE',
+    'Unable to refresh authentication session.'
+  );
+}
+
+// ==========================================
+// Execute Token Refresh
+// ==========================================
+
 async function executeRefresh(
   refreshToken: string,
   revision: number
 ): Promise<string> {
   try {
-    const response = await refreshClient.post<RefreshResponse>(
-      '/auth/refresh',
-      { refreshToken }
-    );
+    const response =
+      await refreshClient.post<RefreshResponse>(
+        '/auth/refresh',
+        { refreshToken }
+      );
 
-    const { success, data } = response.data;
+    const result = response.data;
+    const data = result?.data;
 
     if (
-      !success ||
+      result?.success !== true ||
       typeof data?.accessToken !== 'string' ||
       typeof data?.refreshToken !== 'string' ||
       !data.accessToken.trim() ||
       !data.refreshToken.trim()
     ) {
-      throw new Error('Invalid token refresh response.');
+      throw new TokenRefreshError(
+        'INVALID_RESPONSE',
+        'Invalid token refresh response.'
+      );
     }
 
     const updated = tokenService.replaceTokens(
-      data,
+      {
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+      },
       revision
     );
 
     if (!updated) {
-      throw new Error(
+      throw new TokenRefreshError(
+        'SESSION_CHANGED',
         'Authentication session has changed.'
       );
     }
 
     return data.accessToken;
-  } catch {
+  } catch (error: unknown) {
+    const refreshError =
+      classifyRefreshError(error);
+
+    // Never modify a newer session.
     if (
-      tokenService.getSessionRevision() === revision
+      tokenService.getSessionRevision() !== revision
+    ) {
+      throw new TokenRefreshError(
+        'SESSION_CHANGED',
+        'Authentication session has changed.'
+      );
+    }
+
+    // Clear tokens only when authentication
+    // has been definitively rejected.
+    if (
+      refreshError.reason === 'INVALID_SESSION'
     ) {
       tokenService.clearTokens();
     }
 
-    throw new Error(
-      'Unable to refresh authentication session.'
-    );
+    throw refreshError;
   }
 }
+
+// ==========================================
+// Token Refresh Service
+// ==========================================
 
 export const tokenRefreshService = {
   refresh(): Promise<string> {
     if (env.ENABLE_MOCK_AUTH) {
       return Promise.reject(
-        new Error('Token refresh is disabled in mock mode.')
+        new Error(
+          'Token refresh is disabled in mock mode.'
+        )
       );
     }
 
-    const revision = tokenService.getSessionRevision();
+    const revision =
+      tokenService.getSessionRevision();
 
+    // Reuse an existing refresh operation.
     if (activeRefresh?.revision === revision) {
       return activeRefresh.promise;
     }
 
-    const refreshToken = tokenService.getRefreshToken();
+    const refreshToken =
+      tokenService.getRefreshToken();
 
     if (!refreshToken) {
       return Promise.reject(
-        new Error('Refresh token is unavailable.')
+        new TokenRefreshError(
+          'INVALID_SESSION',
+          'Refresh token is unavailable.'
+        )
       );
     }
 

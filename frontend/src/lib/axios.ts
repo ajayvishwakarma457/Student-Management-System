@@ -1,15 +1,28 @@
 import axios from 'axios';
-import type { InternalAxiosRequestConfig } from 'axios';
-import { useAuthStore } from '../stores/auth.store';
+
+import type {
+  InternalAxiosRequestConfig,
+} from 'axios';
 
 import { env } from '../config/env';
+import { useAuthStore } from '../stores/auth.store';
+
 import {
   ApiError,
   normalizeApiError,
 } from '../utils/api-error';
 
-import { tokenService } from '../services/token.service';
-import { tokenRefreshService } from '../services/token-refresh.service';
+import { tokenService } from
+  '../services/token.service';
+
+import {
+  tokenRefreshService,
+  TokenRefreshError,
+} from '../services/token-refresh.service';
+
+// ==========================================
+// Authentication Request Configuration
+// ==========================================
 
 interface AuthRequestConfig
   extends InternalAxiosRequestConfig {
@@ -18,14 +31,26 @@ interface AuthRequestConfig
   _tokenRevision?: number;
 }
 
-function isPublicAuthEndpoint(url?: string): boolean {
-  const path = url?.split('?')[0].replace(/\/+$/, '');
+// ==========================================
+// Public Authentication Endpoints
+// ==========================================
+
+function isPublicAuthEndpoint(
+  url?: string
+): boolean {
+  const path = url
+    ?.split('?')[0]
+    .replace(/\/+$/, '');
 
   return (
     path === '/auth/login' ||
     path === '/auth/refresh'
   );
 }
+
+// ==========================================
+// Axios Client
+// ==========================================
 
 export const apiClient = axios.create({
   baseURL: env.API_BASE_URL,
@@ -40,7 +65,7 @@ export const apiClient = axios.create({
 });
 
 // ==========================================
-// Request interceptor
+// Request Interceptor
 // ==========================================
 
 apiClient.interceptors.request.use(
@@ -56,7 +81,6 @@ apiClient.interceptors.request.use(
     const currentSessionId =
       tokenService.getSessionId();
 
-    // Prevent retrying requests under another session.
     if (
       config._retry &&
       config._sessionId !== currentSessionId
@@ -97,16 +121,37 @@ apiClient.interceptors.request.use(
   },
 
   (error: unknown) => {
-    return Promise.reject(normalizeApiError(error));
+    return Promise.reject(
+      normalizeApiError(error)
+    );
   }
 );
 
 // ==========================================
-// Response interceptor
+// Response Interceptor
 // ==========================================
 
 apiClient.interceptors.response.use(
   (response) => {
+    const config =
+      response.config as AuthRequestConfig;
+
+    // Reject successful responses from old sessions.
+    if (
+      !isPublicAuthEndpoint(config.url) &&
+      config._sessionId !== undefined &&
+      config._sessionId !==
+        tokenService.getSessionId()
+    ) {
+      return Promise.reject(
+        normalizeApiError(
+          new Error(
+            'Authentication session has changed.'
+          )
+        )
+      );
+    }
+
     if (env.ENABLE_DEBUG) {
       console.debug(
         '[API Response]',
@@ -118,15 +163,21 @@ apiClient.interceptors.response.use(
   },
 
   async (error: unknown) => {
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
     if (axios.isAxiosError(error)) {
       const originalRequest =
-        error.config as AuthRequestConfig | undefined;
+        error.config as
+          AuthRequestConfig | undefined;
 
       const canRefresh =
         !env.ENABLE_MOCK_AUTH &&
         error.response?.status === 401 &&
         originalRequest !== undefined &&
         !originalRequest._retry &&
+        !originalRequest.signal?.aborted &&
         !isPublicAuthEndpoint(originalRequest.url) &&
         tokenService.hasTokens() &&
         originalRequest._sessionId ===
@@ -141,8 +192,7 @@ apiClient.interceptors.response.use(
         try {
           let accessToken: string | null;
 
-          // Another request may have already refreshed
-          // the access token.
+          // Reuse tokens refreshed by another request.
           if (
             originalRequest._tokenRevision !==
             tokenService.getSessionRevision()
@@ -154,13 +204,21 @@ apiClient.interceptors.response.use(
               await tokenRefreshService.refresh();
           }
 
-          // Reject stale requests after logout or login.
+          // Prevent cross-session request retries.
           if (
             !accessToken ||
-            sessionId !== tokenService.getSessionId()
+            sessionId !==
+              tokenService.getSessionId()
           ) {
             throw new Error(
               'Authentication session has changed.'
+            );
+          }
+
+          // Do not retry cancelled requests.
+          if (originalRequest.signal?.aborted) {
+            throw new axios.CanceledError(
+              'Request was cancelled.'
             );
           }
 
@@ -169,29 +227,35 @@ apiClient.interceptors.response.use(
             `Bearer ${accessToken}`
           );
 
-          return apiClient.request(originalRequest);
-        } 
-        
-        catch {
-  const currentSessionId =
-    tokenService.getSessionId();
+          return apiClient.request(
+            originalRequest
+          );
+        } catch (refreshError: unknown) {
+          if (axios.isCancel(refreshError)) {
+            return Promise.reject(refreshError);
+          }
 
-  if (
-    !tokenService.hasTokens() &&
-    sessionId !== undefined &&
-    currentSessionId === sessionId + 1 &&
-    useAuthStore.getState().status ===
-      'authenticated'
-  ) {
-    await useAuthStore
-      .getState()
-      .logout('expired');
-  }
+          const currentSessionId =
+            tokenService.getSessionId();
 
-  return Promise.reject(
-    normalizeApiError(error)
-  );
-}
+          // Logout only the invalidated session.
+          if (
+            refreshError instanceof TokenRefreshError &&
+            refreshError.reason === 'INVALID_SESSION' &&
+            !tokenService.hasTokens() &&
+            sessionId !== undefined &&
+            currentSessionId === sessionId + 1 &&
+            useAuthStore.getState().status ===
+              'authenticated'
+          ) {
+            await useAuthStore
+              .getState()
+              .logout('expired');
+          }
+
+          // Preserve the actual refresh failure.
+          return Promise.reject(refreshError);
+        }
       }
     }
 

@@ -57,10 +57,13 @@ export const authApiService = {
   // Get Current Authenticated User
   // ========================================
 
-  async getCurrentUser(): Promise<CurrentUserApiData> {
+  async getCurrentUser(
+    signal?: AbortSignal
+  ): Promise<CurrentUserApiData> {
     const { data } =
       await apiClient.get<CurrentUserApiResponse>(
-        '/auth/me'
+        '/auth/me',
+        { signal }
       );
 
     if (data?.success !== true || !data.data) {
