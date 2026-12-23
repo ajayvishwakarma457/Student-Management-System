@@ -296,13 +296,39 @@ describe('Axios Request Interceptor', () => {
     it('should attach authorization to the logout endpoint', async () => {
       tokenService.setTokens(initialTokens);
 
-      await apiClient.post('/auth/logout');
+      await apiClient.post('/auth/logout', {
+        refreshToken: initialTokens.refreshToken,
+      });
 
       expect(
         getRequestConfig().headers.get('Authorization')
       ).toBe(
         `Bearer ${initialTokens.accessToken}`
       );
+    });
+  });
+
+  describe('Logout credential protection', () => {
+    it('should reject logout without a refresh token', async () => {
+      tokenService.setTokens(initialTokens);
+
+      await expect(
+        apiClient.post('/auth/logout')
+      ).rejects.toBeDefined();
+
+      expect(mockAdapter).not.toHaveBeenCalled();
+    });
+
+    it('should reject logout with a mismatched refresh token', async () => {
+      tokenService.setTokens(initialTokens);
+
+      await expect(
+        apiClient.post('/auth/logout', {
+          refreshToken: rotatedTokens.refreshToken,
+        })
+      ).rejects.toBeDefined();
+
+      expect(mockAdapter).not.toHaveBeenCalled();
     });
   });
 

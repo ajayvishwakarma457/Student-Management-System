@@ -35,6 +35,10 @@ interface AuthRequestConfig
 // Public Authentication Endpoints
 // ==========================================
 
+function isLogoutEndpoint(url?: string): boolean {
+  return url?.split('?')[0].replace(/\/+$/, '') === '/auth/logout';
+}
+
 function isPublicAuthEndpoint(
   url?: string
 ): boolean {
@@ -88,6 +92,18 @@ apiClient.interceptors.request.use(
       throw new Error(
         'Authentication session has changed.'
       );
+    }
+
+    // A queued logout must never attach another session's credentials.
+    if (isLogoutEndpoint(config.url)) {
+      const payload = typeof config.data === 'string'
+        ? JSON.parse(config.data)
+        : config.data;
+
+      if (!payload?.refreshToken ||
+          payload.refreshToken !== tokenService.getRefreshToken()) {
+        throw new Error('Authentication session has changed.');
+      }
     }
 
     config._sessionId = currentSessionId;
@@ -179,6 +195,7 @@ apiClient.interceptors.response.use(
         !originalRequest._retry &&
         !originalRequest.signal?.aborted &&
         !isPublicAuthEndpoint(originalRequest.url) &&
+        !isLogoutEndpoint(originalRequest.url) &&
         tokenService.hasTokens() &&
         originalRequest._sessionId ===
           tokenService.getSessionId();

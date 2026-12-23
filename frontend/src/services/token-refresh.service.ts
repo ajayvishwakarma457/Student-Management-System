@@ -58,6 +58,7 @@ const refreshClient = axios.create({
 });
 
 let activeRefresh: RefreshOperation | null = null;
+const logoutSessions = new Set<number>();
 
 // ==========================================
 // Classify Refresh Failure
@@ -172,7 +173,29 @@ async function executeRefresh(
 // ==========================================
 
 export const tokenRefreshService = {
+  async beginLogout(sessionId: number): Promise<void> {
+    if (tokenService.getSessionId() !== sessionId) {
+      throw new TokenRefreshError('SESSION_CHANGED', 'Authentication session has changed.');
+    }
+    logoutSessions.add(sessionId);
+    const pending = activeRefresh;
+    if (pending?.revision === tokenService.getSessionRevision()) {
+      // Wait for rotation before capturing the token to revoke.
+      await pending.promise.catch(() => undefined);
+    }
+  },
+
+  endLogout(sessionId: number): void {
+    logoutSessions.delete(sessionId);
+  },
+
   refresh(): Promise<string> {
+    if (logoutSessions.has(tokenService.getSessionId())) {
+      return Promise.reject(new TokenRefreshError(
+        'TEMPORARY_FAILURE', 'Logout is in progress.'
+      ));
+    }
+
     if (env.ENABLE_MOCK_AUTH) {
       return Promise.reject(
         new Error(

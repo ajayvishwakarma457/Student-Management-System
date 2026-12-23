@@ -1,0 +1,71 @@
+import { useMutation } from '@tanstack/react-query';
+import { env } from '../config/env';
+import { authApiService } from '../services/auth.service';
+import { tokenService } from '../services/token.service';
+import { tokenRefreshService } from '../services/token-refresh.service';
+import { useAuthStore } from '../stores/auth.store';
+
+export type LogoutResult = {
+  serverRevocation: 'confirmed' | 'unconfirmed' | 'not-required';
+};
+
+const activeLogouts = new Map<number, Promise<LogoutResult>>();
+
+async function executeLogout(sessionId: number): Promise<LogoutResult> {
+  let serverRevocation: LogoutResult['serverRevocation'] = 'unconfirmed';
+
+  try {
+    if (env.ENABLE_MOCK_AUTH) {
+      serverRevocation = 'not-required';
+    } else {
+      await tokenRefreshService.beginLogout(sessionId);
+      if (tokenService.getSessionId() === sessionId) {
+        const refreshToken = tokenService.getRefreshToken();
+        if (refreshToken) {
+          await authApiService.logout({ refreshToken });
+          serverRevocation = 'confirmed';
+        }
+      }
+    }
+  } catch {
+    // Never expose token-bearing Axios errors to mutation state.
+    serverRevocation = 'unconfirmed';
+  } finally {
+    try {
+      if (tokenService.getSessionId() === sessionId &&
+          useAuthStore.getState().status === 'authenticated') {
+        await useAuthStore.getState().logout();
+      }
+    } finally {
+      tokenRefreshService.endLogout(sessionId);
+    }
+  }
+
+  return { serverRevocation };
+}
+
+function logoutSession(): Promise<LogoutResult> {
+  const sessionId = tokenService.getSessionId();
+  const existing = activeLogouts.get(sessionId);
+  if (existing) return existing;
+  if (useAuthStore.getState().status !== 'authenticated') {
+    return Promise.resolve({ serverRevocation: 'not-required' });
+  }
+  const operation = executeLogout(sessionId).finally(() => {
+    if (activeLogouts.get(sessionId) === operation) {
+      activeLogouts.delete(sessionId);
+    }
+  });
+  activeLogouts.set(sessionId, operation);
+  return operation;
+}
+
+export function useLogout() {
+  return useMutation({
+    mutationKey: ['auth', 'logout'],
+    mutationFn: logoutSession,
+    retry: false,
+    networkMode: 'always',
+    gcTime: 0,
+  });
+}

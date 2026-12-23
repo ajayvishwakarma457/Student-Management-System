@@ -61,9 +61,11 @@ let sessionRevision = 0;
 // Session Cache Cleanup
 // ==========================================
 
-async function clearSessionCache() {
+async function clearSessionCache(revision: number) {
   await queryClient.cancelQueries();
-  queryClient.clear();
+  if (revision === sessionRevision) {
+    queryClient.clear();
+  }
 }
 
 // ==========================================
@@ -107,7 +109,7 @@ export const useAuthStore = create<AuthStore>()(
 
         set(initialState);
 
-        await clearSessionCache();
+        await clearSessionCache(revision);
 
         if (revision !== sessionRevision) {
           return;
@@ -202,7 +204,7 @@ export const useAuthStore = create<AuthStore>()(
       // ====================================
 
       logout: async (reason = 'logout') => {
-        ++sessionRevision;
+        const revision = ++sessionRevision;
 
         tokenService.clearTokens();
 
@@ -211,7 +213,7 @@ export const useAuthStore = create<AuthStore>()(
           sessionEndReason: reason,
         });
 
-        await clearSessionCache();
+        await clearSessionCache(revision);
       },
 
       // ====================================
