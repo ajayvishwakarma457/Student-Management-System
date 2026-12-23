@@ -21,6 +21,9 @@ const { mockPost, mockEnv } = vi.hoisted(() => ({
 
 vi.mock('axios', () => ({
   default: {
+    isAxiosError: (error: unknown) =>
+      typeof error === 'object' && error !== null &&
+      'isAxiosError' in error && error.isAxiosError === true,
     create: vi.fn(() => ({
       post: mockPost,
     })),
@@ -333,9 +336,9 @@ describe('Refresh Token Service', () => {
       );
     });
 
-    it('should clear tokens after refresh failure', async () => {
+    it('should clear tokens after HTTP 401 refresh rejection', async () => {
       mockPost.mockRejectedValue(
-        new Error('Unauthorized')
+        { isAxiosError: true, response: { status: 401 } }
       );
 
       await expect(
@@ -363,9 +366,10 @@ describe('Refresh Token Service', () => {
 
       await expect(
         tokenRefreshService.refresh()
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({ reason: 'INVALID_RESPONSE' });
 
-      expect(tokenService.hasTokens()).toBe(false);
+      expect(tokenService.getAccessToken()).toBe(initialTokens.accessToken);
+      expect(tokenService.getRefreshToken()).toBe(initialTokens.refreshToken);
     });
 
     it('should reject a missing access token', async () => {
@@ -380,9 +384,10 @@ describe('Refresh Token Service', () => {
 
       await expect(
         tokenRefreshService.refresh()
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({ reason: 'INVALID_RESPONSE' });
 
-      expect(tokenService.hasTokens()).toBe(false);
+      expect(tokenService.getAccessToken()).toBe(initialTokens.accessToken);
+      expect(tokenService.getRefreshToken()).toBe(initialTokens.refreshToken);
     });
 
     it('should reject a missing refresh token', async () => {
@@ -397,9 +402,10 @@ describe('Refresh Token Service', () => {
 
       await expect(
         tokenRefreshService.refresh()
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({ reason: 'INVALID_RESPONSE' });
 
-      expect(tokenService.hasTokens()).toBe(false);
+      expect(tokenService.getAccessToken()).toBe(initialTokens.accessToken);
+      expect(tokenService.getRefreshToken()).toBe(initialTokens.refreshToken);
     });
 
     it('should reject whitespace-only tokens', async () => {
@@ -415,10 +421,28 @@ describe('Refresh Token Service', () => {
 
       await expect(
         tokenRefreshService.refresh()
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({ reason: 'INVALID_RESPONSE' });
 
-      expect(tokenService.hasTokens()).toBe(false);
+      expect(tokenService.getAccessToken()).toBe(initialTokens.accessToken);
+      expect(tokenService.getRefreshToken()).toBe(initialTokens.refreshToken);
     });
+
+    it.each([429, 500, 503, undefined])(
+      'should preserve tokens after temporary refresh failure (%s)',
+      async (status) => {
+        mockPost.mockRejectedValue({
+          isAxiosError: true,
+          response: status === undefined ? undefined : { status },
+        });
+
+        await expect(tokenRefreshService.refresh()).rejects.toMatchObject({
+          reason: 'TEMPORARY_FAILURE',
+        });
+
+        expect(tokenService.getAccessToken()).toBe(initialTokens.accessToken);
+        expect(tokenService.getRefreshToken()).toBe(initialTokens.refreshToken);
+      }
+    );
 
     it('should reject refresh without an active session', async () => {
       tokenService.clearTokens();
@@ -434,7 +458,7 @@ describe('Refresh Token Service', () => {
 
     it('should reject all concurrent requests when refresh fails', async () => {
       mockPost.mockRejectedValue(
-        new Error('Unauthorized')
+        { isAxiosError: true, response: { status: 401 } }
       );
 
       const results = await Promise.allSettled(

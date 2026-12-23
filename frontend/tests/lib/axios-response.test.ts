@@ -16,6 +16,7 @@ import {
 
 import { apiClient } from '../../src/lib/axios';
 import { tokenService } from '../../src/services/token.service';
+import { TokenRefreshError } from '../../src/services/token-refresh.service';
 
 const { mockEnv, mockRefresh, mockLogout } =
   vi.hoisted(() => ({
@@ -37,7 +38,8 @@ vi.mock('../../src/config/env', () => ({
 
 vi.mock(
   '../../src/services/token-refresh.service',
-  () => ({
+  async (importOriginal) => ({
+    ...await importOriginal<typeof import('../../src/services/token-refresh.service')>(),
     tokenRefreshService: {
       refresh: mockRefresh,
     },
@@ -301,7 +303,7 @@ describe('Axios Response Interceptor', () => {
       mockRefresh.mockImplementation(async () => {
         tokenService.clearTokens();
 
-        throw new Error('Refresh failed');
+        throw new TokenRefreshError('INVALID_SESSION', 'Authentication session has expired.', 401);
       });
 
       await expect(
@@ -315,7 +317,7 @@ describe('Axios Response Interceptor', () => {
       mockRefresh.mockImplementation(async () => {
         tokenService.clearTokens();
 
-        throw new Error('Refresh failed');
+        throw new TokenRefreshError('INVALID_SESSION', 'Authentication session has expired.', 401);
       });
 
       await expect(
@@ -331,7 +333,7 @@ describe('Axios Response Interceptor', () => {
       mockRefresh.mockImplementation(async () => {
         tokenService.clearTokens();
 
-        throw new Error('Refresh failed');
+        throw new TokenRefreshError('INVALID_SESSION', 'Authentication session has expired.', 401);
       });
 
       await expect(
@@ -343,13 +345,31 @@ describe('Axios Response Interceptor', () => {
       );
     });
 
+    it('should preserve tokens and propagate a temporary refresh failure', async () => {
+      simulateExpiredToken();
+
+      mockRefresh.mockRejectedValue(
+        new TokenRefreshError('TEMPORARY_FAILURE', 'Refresh unavailable.', 503)
+      );
+
+      await expect(apiClient.get('/students')).rejects.toMatchObject({
+        reason: 'TEMPORARY_FAILURE',
+        statusCode: 503,
+      });
+
+      expect(tokenService.getAccessToken()).toBe(initialTokens.accessToken);
+      expect(tokenService.getRefreshToken()).toBe(initialTokens.refreshToken);
+      expect(mockLogout).not.toHaveBeenCalled();
+      expect(mockAdapter).toHaveBeenCalledTimes(1);
+    });
+
     it('should leave no tokens after refresh failure', async () => {
       simulateExpiredToken();
 
       mockRefresh.mockImplementation(async () => {
         tokenService.clearTokens();
 
-        throw new Error('Refresh failed');
+        throw new TokenRefreshError('INVALID_SESSION', 'Authentication session has expired.', 401);
       });
 
       await expect(

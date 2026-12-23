@@ -449,8 +449,10 @@ describe('Axios Concurrent Refresh Integration', () => {
         });
 
         it('should clear authentication tokens after refresh failure', async () => {
-            mockRefreshAdapter.mockRejectedValue(
-                new Error('Refresh failed')
+            mockRefreshAdapter.mockImplementation(
+                async (config: InternalAxiosRequestConfig) => {
+                    throw createUnauthorizedError(config);
+                }
             );
 
             await Promise.allSettled(
@@ -461,8 +463,10 @@ describe('Axios Concurrent Refresh Integration', () => {
         });
 
         it('should trigger logout only once', async () => {
-            mockRefreshAdapter.mockRejectedValue(
-                new Error('Refresh failed')
+            mockRefreshAdapter.mockImplementation(
+                async (config: InternalAxiosRequestConfig) => {
+                    throw createUnauthorizedError(config);
+                }
             );
 
             await Promise.allSettled(
@@ -474,6 +478,19 @@ describe('Axios Concurrent Refresh Integration', () => {
             expect(mockLogout).toHaveBeenCalledWith(
                 'expired'
             );
+        });
+
+        it('should preserve tokens and avoid logout after concurrent temporary failure', async () => {
+            mockRefreshAdapter.mockRejectedValue(new Error('Network failure'));
+
+            const results = await Promise.allSettled(executeRequests(10));
+
+            expect(results.every((result) => result.status === 'rejected')).toBe(true);
+            expect(mockRefreshAdapter).toHaveBeenCalledTimes(1);
+            expect(tokenService.getAccessToken()).toBe(initialTokens.accessToken);
+            expect(tokenService.getRefreshToken()).toBe(initialTokens.refreshToken);
+            expect(mockLogout).not.toHaveBeenCalled();
+            expect(mockApiAdapter).toHaveBeenCalledTimes(10);
         });
 
         it('should not retry requests after refresh failure', async () => {
