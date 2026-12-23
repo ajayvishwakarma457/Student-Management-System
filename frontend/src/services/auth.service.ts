@@ -1,5 +1,8 @@
 import { apiClient } from '../lib/axios';
 
+import { parseAuthUser } from
+  '../features/auth/schemas/auth-user.schema';
+
 import type {
   LoginApiRequest,
   LoginApiResponse,
@@ -36,13 +39,18 @@ export const authApiService = {
       typeof data.data?.accessToken !== 'string' ||
       !data.data.accessToken.trim() ||
       typeof data.data?.refreshToken !== 'string' ||
-      !data.data.refreshToken.trim() ||
-      !data.data.user
+      !data.data.refreshToken.trim()
     ) {
       throw new Error('Invalid login response.');
     }
 
-    return data.data;
+    const user = parseAuthUser(data.data.user);
+
+    return {
+      accessToken: data.data.accessToken,
+      refreshToken: data.data.refreshToken,
+      user,
+    };
   },
 
   // ========================================
@@ -61,7 +69,7 @@ export const authApiService = {
       );
     }
 
-    return data.data;
+    return parseAuthUser(data.data);
   },
 
   // ========================================
