@@ -12,6 +12,10 @@ import type {
   SessionEndReason,
 } from '../types/auth.types';
 
+// ==========================================
+// Authentication State
+// ==========================================
+
 interface AuthState {
   user: AuthUser | null;
   status: AuthStatus;
@@ -19,8 +23,17 @@ interface AuthState {
   sessionEndReason: SessionEndReason;
 }
 
+// ==========================================
+// Authentication Actions
+// ==========================================
+
 interface AuthActions {
   setSession: (session: AuthSession) => Promise<void>;
+
+  updateUser: (
+    user: AuthUser,
+    expectedSessionId: number
+  ) => Promise<void>;
 
   logout: (reason?: SessionEndReason) => Promise<void>;
 
@@ -31,6 +44,10 @@ interface AuthActions {
 
 type AuthStore = AuthState & AuthActions;
 
+// ==========================================
+// Initial State
+// ==========================================
+
 const initialState: AuthState = {
   user: null,
   status: 'unauthenticated',
@@ -40,15 +57,27 @@ const initialState: AuthState = {
 
 let sessionRevision = 0;
 
+// ==========================================
+// Session Cache Cleanup
+// ==========================================
+
 async function clearSessionCache() {
   await queryClient.cancelQueries();
   queryClient.clear();
 }
 
+// ==========================================
+// Authentication Store
+// ==========================================
+
 export const useAuthStore = create<AuthStore>()(
   devtools(
     (set, get) => ({
       ...initialState,
+
+      // ====================================
+      // Set Session
+      // ====================================
 
       setSession: async (session) => {
         if (
@@ -107,6 +136,71 @@ export const useAuthStore = create<AuthStore>()(
         });
       },
 
+      // ====================================
+      // Update Authenticated User
+      // ====================================
+
+      updateUser: async (
+        user,
+        expectedSessionId
+      ) => {
+        const {
+          status,
+          user: currentUser,
+        } = get();
+
+        // Do not synchronize mock sessions.
+        if (env.ENABLE_MOCK_AUTH) {
+          return;
+        }
+
+        // Require an authenticated session.
+        if (
+          status !== 'authenticated' ||
+          !currentUser ||
+          !tokenService.hasTokens()
+        ) {
+          return;
+        }
+
+        // Reject stale API responses.
+        if (
+          tokenService.getSessionId() !==
+          expectedSessionId
+        ) {
+          return;
+        }
+
+        // Prevent cross-user synchronization.
+        if (currentUser.id !== user.id) {
+          return;
+        }
+
+        // Require reauthentication if permissions
+        // have changed.
+        if (currentUser.role !== user.role) {
+          await get().logout('expired');
+          return;
+        }
+
+        // Prevent unnecessary state updates.
+        if (
+          currentUser.name === user.name &&
+          currentUser.email === user.email
+        ) {
+          return;
+        }
+
+        // Update only the authenticated user.
+        set({
+          user: { ...user },
+        });
+      },
+
+      // ====================================
+      // Logout
+      // ====================================
+
       logout: async (reason = 'logout') => {
         ++sessionRevision;
 
@@ -119,6 +213,10 @@ export const useAuthStore = create<AuthStore>()(
 
         await clearSessionCache();
       },
+
+      // ====================================
+      // Check Session
+      // ====================================
 
       checkSession: async () => {
         const { status, expiresAt } = get();
@@ -144,6 +242,10 @@ export const useAuthStore = create<AuthStore>()(
           await get().logout('expired');
         }
       },
+
+      // ====================================
+      // Reset
+      // ====================================
 
       reset: async () => {
         await get().logout(null);
