@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef } from 'react';
 
 import {
   ChevronDown,
@@ -8,6 +8,7 @@ import {
 import { toast } from 'sonner';
 
 import { useAuthStore } from '../../stores';
+import { useLogout } from '../../hooks/useLogout';
 
 import {
   Avatar,
@@ -20,25 +21,29 @@ export default function UserMenu() {
     (state) => state.user
   );
 
-  const logout = useAuthStore(
-    (state) => state.logout
-  );
-
-  const [loading, setLoading] = useState(false);
+  const { mutateAsync, isPending: loading } = useLogout();
+  const submittingRef = useRef(false);
 
   async function handleLogout() {
-    if (loading) return;
+    if (submittingRef.current || loading) return;
 
-    setLoading(true);
+    submittingRef.current = true;
 
     try {
-      await logout('logout');
+      const result = await mutateAsync();
 
-      toast.success('Signed out successfully.');
+      // Avoid notifications from an old logout in a newer session.
+      if (useAuthStore.getState().status === 'authenticated') return;
+
+      if (result.serverRevocation === 'unconfirmed') {
+        toast.warning('Signed out locally. Server logout could not be confirmed.');
+      } else {
+        toast.success('Signed out successfully.');
+      }
     } catch {
       toast.error('Session cleanup failed.');
     } finally {
-      setLoading(false);
+      submittingRef.current = false;
     }
   }
 
@@ -50,6 +55,7 @@ export default function UserMenu() {
         <Button
           variant="ghost"
           disabled={loading}
+          aria-busy={loading}
           aria-label="Open account menu"
           className="h-auto gap-3 px-2 py-1"
         >
@@ -77,7 +83,7 @@ export default function UserMenu() {
       items={[
         {
           id: 'logout',
-          label: 'Logout',
+          label: loading ? 'Logging out...' : 'Logout',
           icon: <LogOut size={16} />,
           destructive: true,
           disabled: loading,
