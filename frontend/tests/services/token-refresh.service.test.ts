@@ -616,4 +616,160 @@ describe('Refresh Token Service', () => {
       expect(mockPost).not.toHaveBeenCalled();
     });
   });
+
+  describe('Logout and refresh coordination', () => {
+    it('should acquire the logout lock without an active refresh', async () => {
+      const id = tokenService.getSessionId();
+      try {
+        await expect(tokenRefreshService.beginLogout(id)).resolves.toBeUndefined();
+        expect(mockPost).not.toHaveBeenCalled();
+        expect(tokenRefreshService.isRefreshing()).toBe(false);
+      } finally {
+        tokenRefreshService.endLogout(id);
+      }
+    });
+
+    it('should wait for an active refresh before completing logout coordination', async () => {
+      const id = tokenService.getSessionId();
+      const deferred = createDeferred<ReturnType<typeof createRefreshResponse>>();
+      mockPost.mockReturnValue(deferred.promise);
+      const refresh = tokenRefreshService.refresh();
+      let completed = false;
+      const coordination = tokenRefreshService.beginLogout(id).then(() => {
+        completed = true;
+      });
+      try {
+        await Promise.resolve();
+        expect(completed).toBe(false);
+        deferred.resolve(createRefreshResponse());
+        await Promise.all([refresh, coordination]);
+        expect(completed).toBe(true);
+      } finally {
+        deferred.resolve(createRefreshResponse());
+        await Promise.allSettled([refresh, coordination]);
+        tokenRefreshService.endLogout(id);
+      }
+    });
+
+    it('should reject new refresh requests while logout is locked', async () => {
+      const id = tokenService.getSessionId();
+      try {
+        await tokenRefreshService.beginLogout(id);
+        await expect(tokenRefreshService.refresh()).rejects.toMatchObject({
+          reason: 'TEMPORARY_FAILURE',
+          message: 'Logout is in progress.',
+        });
+        expect(mockPost).not.toHaveBeenCalled();
+      } finally {
+        tokenRefreshService.endLogout(id);
+      }
+    });
+
+    it('should expose the rotated refresh token after coordination', async () => {
+      const id = tokenService.getSessionId();
+      const deferred = createDeferred<ReturnType<typeof createRefreshResponse>>();
+      mockPost.mockReturnValue(deferred.promise);
+      const refresh = tokenRefreshService.refresh();
+      const coordination = tokenRefreshService.beginLogout(id);
+      try {
+        deferred.resolve(createRefreshResponse());
+        await Promise.all([refresh, coordination]);
+        expect(tokenService.getRefreshToken()).toBe(rotatedTokens.refreshToken);
+        expect(tokenService.getSessionId()).toBe(id);
+        expect(mockPost).toHaveBeenCalledTimes(1);
+      } finally {
+        deferred.resolve(createRefreshResponse());
+        await Promise.allSettled([refresh, coordination]);
+        tokenRefreshService.endLogout(id);
+      }
+    });
+
+    it.each([401, 500])(
+      'should complete logout coordination after refresh HTTP %s',
+      async (status) => {
+        const id = tokenService.getSessionId();
+        const deferred = createDeferred<ReturnType<typeof createRefreshResponse>>();
+        mockPost.mockReturnValue(deferred.promise);
+        const refresh = tokenRefreshService.refresh();
+        const rejected = expect(refresh).rejects.toMatchObject({
+          reason: status === 401 ? 'INVALID_SESSION' : 'TEMPORARY_FAILURE',
+        });
+        const coordination = tokenRefreshService.beginLogout(id);
+        try {
+          deferred.reject({ isAxiosError: true, response: { status } });
+          await rejected;
+          await expect(coordination).resolves.toBeUndefined();
+          expect(tokenService.hasTokens()).toBe(status !== 401);
+          expect(tokenService.getRefreshToken()).toBe(
+            status === 401 ? null : initialTokens.refreshToken
+          );
+          expect(tokenService.getSessionId()).toBe(status === 401 ? id + 1 : id);
+        } finally {
+          deferred.reject(new Error('Test cleanup'));
+          await Promise.allSettled([refresh, coordination, rejected]);
+          tokenRefreshService.endLogout(id);
+        }
+      }
+    );
+
+    it('should allow refresh after releasing the logout lock', async () => {
+      const id = tokenService.getSessionId();
+      try {
+        await tokenRefreshService.beginLogout(id);
+        tokenRefreshService.endLogout(id);
+        mockPost.mockResolvedValue(createRefreshResponse());
+        await expect(tokenRefreshService.refresh()).resolves.toBe(rotatedTokens.accessToken);
+        expect(mockPost).toHaveBeenCalledTimes(1);
+      } finally {
+        tokenRefreshService.endLogout(id);
+      }
+    });
+
+    it('should reject coordination for an outdated session', async () => {
+      const oldId = tokenService.getSessionId();
+      tokenService.setTokens(newSessionTokens);
+      await expect(tokenRefreshService.beginLogout(oldId)).rejects.toMatchObject({
+        reason: 'SESSION_CHANGED',
+      });
+      mockPost.mockResolvedValue(createRefreshResponse());
+      await expect(tokenRefreshService.refresh()).resolves.toBe(rotatedTokens.accessToken);
+      expect(mockPost).toHaveBeenCalledWith('/auth/refresh', {
+        refreshToken: newSessionTokens.refreshToken,
+      });
+    });
+
+    it('should allow a new session to refresh while an old session is locked', async () => {
+      const oldId = tokenService.getSessionId();
+      try {
+        await tokenRefreshService.beginLogout(oldId);
+        tokenService.setTokens(newSessionTokens);
+        mockPost.mockResolvedValue(createRefreshResponse());
+        await expect(tokenRefreshService.refresh()).resolves.toBe(rotatedTokens.accessToken);
+        expect(mockPost).toHaveBeenCalledWith('/auth/refresh', {
+          refreshToken: newSessionTokens.refreshToken,
+        });
+      } finally {
+        tokenRefreshService.endLogout(oldId);
+      }
+    });
+
+    it('should preserve the new session lock when the old lock is released', async () => {
+      const oldId = tokenService.getSessionId();
+      await tokenRefreshService.beginLogout(oldId);
+      tokenService.setTokens(newSessionTokens);
+      const newId = tokenService.getSessionId();
+      try {
+        await tokenRefreshService.beginLogout(newId);
+        tokenRefreshService.endLogout(oldId);
+        await expect(tokenRefreshService.refresh()).rejects.toMatchObject({
+          reason: 'TEMPORARY_FAILURE',
+          message: 'Logout is in progress.',
+        });
+        expect(mockPost).not.toHaveBeenCalled();
+      } finally {
+        tokenRefreshService.endLogout(oldId);
+        tokenRefreshService.endLogout(newId);
+      }
+    });
+  });
 });
