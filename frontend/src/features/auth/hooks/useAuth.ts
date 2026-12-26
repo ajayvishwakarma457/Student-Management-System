@@ -1,4 +1,3 @@
-
 import { useMutation } from '@tanstack/react-query';
 
 import { env } from '../../../config/env';
@@ -6,6 +5,8 @@ import { env } from '../../../config/env';
 import { useAuthStore } from '../../../stores';
 
 import { useRealLogin } from '../../../hooks/useLogin';
+import { useLogout } from '../../../hooks/useLogout';
+import type { SessionEndReason } from '../../../types/auth.types';
 
 import { authApi } from '../api/auth.api';
 
@@ -42,7 +43,7 @@ export function useAuth() {
     (state) => state.setSession
   );
 
-  const logout = useAuthStore(
+  const localLogout = useAuthStore(
     (state) => state.logout
   );
 
@@ -78,6 +79,20 @@ export function useAuth() {
   // ========================================
 
   const realLoginMutation = useRealLogin();
+  const logoutMutation = useLogout();
+
+  async function logout(reason: SessionEndReason = 'logout'): Promise<void> {
+    if (reason !== 'logout') {
+      await localLogout(reason);
+      return;
+    }
+
+    await logoutMutation.mutateAsync();
+  }
+
+  function resetLogout(): void {
+    logoutMutation.reset();
+  }
 
   // ========================================
   // Select Authentication Mode
@@ -142,5 +157,13 @@ export function useAuth() {
     resetLogin,
 
     logout,
+
+    isLoggingOut: logoutMutation.isPending,
+
+    logoutError: logoutMutation.error,
+
+    logoutResult: logoutMutation.data,
+
+    resetLogout,
   };
 }
