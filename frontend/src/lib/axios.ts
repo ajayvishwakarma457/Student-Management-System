@@ -45,6 +45,10 @@ function isLogoutEndpoint(url?: string): boolean {
   return url?.split('?')[0].replace(/\/+$/, '') === '/auth/logout';
 }
 
+function isLogoutAllEndpoint(url?: string): boolean {
+  return url?.split('?')[0].replace(/\/+$/, '') === '/auth/logout-all';
+}
+
 function isChangePasswordEndpoint(url?: string): boolean {
   return url?.split('?')[0].replace(/\/+$/, '') === '/auth/change-password';
 }
@@ -104,6 +108,10 @@ apiClient.interceptors.request.use(
         'Authentication session has changed.',
         'CANCELLED'
       );
+    }
+
+    if (isLogoutAllEndpoint(config.url) && !tokenService.hasTokens()) {
+      throw new ApiError('Authentication required.', 'UNAUTHORIZED', 401);
     }
 
     if (
@@ -181,11 +189,9 @@ apiClient.interceptors.response.use(
         tokenService.getSessionId()
     ) {
       return Promise.reject(
-        normalizeApiError(
-          new Error(
-            'Authentication session has changed.'
-          )
-        )
+        isLogoutAllEndpoint(config.url)
+          ? new ApiError('Authentication session has changed.', 'CANCELLED')
+          : normalizeApiError(new Error('Authentication session has changed.'))
       );
     }
 
@@ -209,6 +215,16 @@ apiClient.interceptors.response.use(
         error.config as
           AuthRequestConfig | undefined;
 
+      if (
+        isLogoutAllEndpoint(originalRequest?.url) &&
+        originalRequest?._sessionId !== undefined &&
+        originalRequest._sessionId !== tokenService.getSessionId()
+      ) {
+        return Promise.reject(
+          new ApiError('Authentication session has changed.', 'CANCELLED')
+        );
+      }
+
       const canRefresh =
         !env.ENABLE_MOCK_AUTH &&
         error.response?.status === 401 &&
@@ -217,6 +233,8 @@ apiClient.interceptors.response.use(
         !originalRequest.signal?.aborted &&
         !isPublicAuthEndpoint(originalRequest.url) &&
         !isLogoutEndpoint(originalRequest.url) &&
+        // Never refresh and replay credential-revocation requests.
+        !isLogoutAllEndpoint(originalRequest.url) &&
         // A password change is a one-shot, sensitive operation.
         !isChangePasswordEndpoint(originalRequest.url) &&
         tokenService.hasTokens() &&

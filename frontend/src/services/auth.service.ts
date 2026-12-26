@@ -127,10 +127,18 @@ export const authApiService = {
   // Logout All Sessions
   // ========================================
 
-  async logoutAll(): Promise<LogoutAllApiResponse> {
+  async logoutAll(
+    expectedSessionId = tokenService.getSessionId()
+  ): Promise<LogoutAllApiResponse> {
+    const config: SessionBoundRequestConfig = {
+      _expectedSessionId: expectedSessionId,
+    };
+
     const { data } =
       await apiClient.post<LogoutAllApiResponse>(
-        '/auth/logout-all'
+        '/auth/logout-all',
+        undefined,
+        config
       );
 
     if (data?.success !== true) {
