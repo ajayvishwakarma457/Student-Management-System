@@ -7,7 +7,6 @@ import {
   ROUTES,
 } from '../constants/routes';
 
-import { env } from '../config/env';
 
 export default function RoleRedirect() {
   const user = useAuthStore(
@@ -19,7 +18,6 @@ export default function RoleRedirect() {
   );
 
   const destination =
-    env.ENABLE_MOCK_AUTH &&
     status === 'authenticated' &&
     user
       ? ROLE_HOME[user.role]

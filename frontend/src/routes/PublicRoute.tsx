@@ -5,7 +5,6 @@ import {
 
 import { useAuthStore } from '../stores';
 import { ROLE_HOME } from '../constants/routes';
-import { env } from '../config/env';
 
 export default function PublicRoute() {
   const user = useAuthStore(
@@ -17,7 +16,6 @@ export default function PublicRoute() {
   );
 
   if (
-    env.ENABLE_MOCK_AUTH &&
     status === 'authenticated' &&
     user
   ) {
