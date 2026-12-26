@@ -250,4 +250,61 @@ describe('Authentication API Service', () => {
       expect(mockGet).toHaveBeenCalledTimes(1);
     });
   });
+  describe('logout', () => {
+    const payload = { refreshToken: 'test-refresh-token' };
+    const response = { success: true, message: 'Logged out successfully.' };
+
+    it('should return the successful logout response', async () => {
+      mockPost.mockResolvedValue({ data: response });
+      expect(await authApiService.logout(payload)).toEqual(response);
+    });
+
+    it('should send a POST request to the logout endpoint', async () => {
+      mockPost.mockResolvedValue({ data: response });
+      await authApiService.logout(payload);
+      expect(mockPost).toHaveBeenCalledTimes(1);
+      expect(mockPost).toHaveBeenCalledWith('/auth/logout', payload);
+      expect(mockGet).not.toHaveBeenCalled();
+    });
+
+    it('should pass the correct refresh token without modifying it', async () => {
+      mockPost.mockResolvedValue({ data: response });
+      const credentials = Object.freeze({ refreshToken: 'rotated-refresh-token' });
+      await authApiService.logout(credentials);
+      expect(mockPost).toHaveBeenCalledWith('/auth/logout', {
+        refreshToken: 'rotated-refresh-token',
+      });
+    });
+
+    it('should reject an unsuccessful logout response', async () => {
+      mockPost.mockResolvedValue({ data: { success: false, message: 'Failed' } });
+      await expect(authApiService.logout(payload)).rejects.toThrow('Unable to logout.');
+    });
+
+    it('should reject missing or invalid logout response data', async () => {
+      for (const data of [undefined, null, {}, { success: 'true' }]) {
+        mockPost.mockResolvedValue({ data });
+        await expect(authApiService.logout(payload)).rejects.toThrow('Unable to logout.');
+      }
+    });
+
+    it('should propagate an unauthorized error', async () => {
+      const error = Object.assign(new Error('Unauthorized'), { statusCode: 401, code: 'UNAUTHORIZED' });
+      mockPost.mockRejectedValue(error);
+      await expect(authApiService.logout(payload)).rejects.toBe(error);
+    });
+
+    it('should propagate an internal server error', async () => {
+      const error = Object.assign(new Error('Internal server error'), { statusCode: 500 });
+      mockPost.mockRejectedValue(error);
+      await expect(authApiService.logout(payload)).rejects.toBe(error);
+    });
+
+    it('should propagate a network failure without retrying', async () => {
+      const error = new Error('Network error');
+      mockPost.mockRejectedValue(error);
+      await expect(authApiService.logout(payload)).rejects.toBe(error);
+      expect(mockPost).toHaveBeenCalledTimes(1);
+    });
+  });
 });
