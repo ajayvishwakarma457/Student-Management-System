@@ -163,4 +163,124 @@ describe('useLogout', () => {
     expect(useAuthStore.getState().status).toBe('unauthenticated');
     expect(useAuthStore.getState().user).toBeNull();
   });
+
+  // Concurrent session regression coverage.
+  async function switchToTeacher() {
+    await useAuthStore.getState().setSession({
+      user: teacher, tokens: newTokens, expiresAt: Date.now() + 60000,
+    });
+    queryClient.setQueryData(['private'], teacher.id);
+  }
+
+  function expectTeacherSession() {
+    expect(useAuthStore.getState()).toMatchObject({ user: teacher, status: 'authenticated' });
+    expect(tokenService.getAccessToken()).toBe(newTokens.accessToken);
+    expect(tokenService.getRefreshToken()).toBe(newTokens.refreshToken);
+    expect(queryClient.getQueryData(['private'])).toBe(teacher.id);
+  }
+
+  it('skips the old API call if login changes during logout coordination', async () => {
+    const pending = deferred<void>();
+    const oldId = tokenService.getSessionId();
+    mockBegin.mockReturnValueOnce(pending.promise);
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    let operation!: Promise<LogoutResult>;
+    act(() => { operation = result.current.mutateAsync(); });
+    await waitFor(() => expect(mockBegin).toHaveBeenCalledWith(oldId));
+    await act(async () => {
+      await switchToTeacher();
+      pending.resolve(undefined);
+      expect(await operation).toEqual({ serverRevocation: 'unconfirmed' });
+    });
+    expect(mockLogout).not.toHaveBeenCalled();
+    expectTeacherSession();
+  });
+
+  it('preserves the new access token and session identity after old logout succeeds', async () => {
+    const pending = deferred<typeof response>();
+    mockLogout.mockReturnValueOnce(pending.promise);
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    let operation!: Promise<LogoutResult>;
+    act(() => { operation = result.current.mutateAsync(); });
+    await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
+    await act(async () => { await switchToTeacher(); });
+    const newId = tokenService.getSessionId();
+    await act(async () => {
+      pending.resolve(response);
+      expect(await operation).toEqual({ serverRevocation: 'confirmed' });
+    });
+    expect(tokenService.getSessionId()).toBe(newId);
+    expectTeacherSession();
+  });
+
+  it.each([
+    ['server failure', Object.assign(new Error('Server error'), { response: { status: 500 } })],
+    ['network failure', new Error('Network error')],
+    ['unauthorized response', Object.assign(new Error('Unauthorized'), { response: { status: 401 } })],
+  ])('preserves the new session after old logout encounters %s', async (_label, error) => {
+    const pending = deferred<void>();
+    mockLogout.mockImplementationOnce(async () => { await pending.promise; throw error; });
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    let operation!: Promise<LogoutResult>;
+    act(() => { operation = result.current.mutateAsync(); });
+    await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
+    await act(async () => { await switchToTeacher(); });
+    const newId = tokenService.getSessionId();
+    await act(async () => {
+      pending.resolve(undefined);
+      expect(await operation).toEqual({ serverRevocation: 'unconfirmed' });
+    });
+    expect(tokenService.getSessionId()).toBe(newId);
+    expectTeacherSession();
+  });
+
+  it('preserves newly cached data when old coordination fails', async () => {
+    const pending = deferred<void>();
+    mockBegin.mockImplementationOnce(async () => { await pending.promise; throw new Error('Coordination failed'); });
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    let operation!: Promise<LogoutResult>;
+    act(() => { operation = result.current.mutateAsync(); });
+    await waitFor(() => expect(mockBegin).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await switchToTeacher();
+      pending.resolve(undefined);
+      expect(await operation).toEqual({ serverRevocation: 'unconfirmed' });
+    });
+    expect(mockLogout).not.toHaveBeenCalled();
+    expectTeacherSession();
+  });
+
+  it.each([true, false])('isolates concurrent logout operations and lock release (old finishes first: %s)', async (oldFirst) => {
+    const oldPending = deferred<typeof response>();
+    const newPending = deferred<typeof response>();
+    mockLogout.mockReturnValueOnce(oldPending.promise).mockReturnValueOnce(newPending.promise);
+    const oldId = tokenService.getSessionId();
+    const first = renderHook(() => useLogout(), { wrapper });
+    let a!: Promise<LogoutResult>;
+    let b!: Promise<LogoutResult>;
+    act(() => { a = first.result.current.mutateAsync(); });
+    await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
+    await act(async () => { await switchToTeacher(); });
+    const newId = tokenService.getSessionId();
+    const second = renderHook(() => useLogout(), { wrapper });
+    act(() => { b = second.result.current.mutateAsync(); });
+    await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(2));
+    expect(mockLogout).toHaveBeenNthCalledWith(1, { refreshToken: tokens.refreshToken });
+    expect(mockLogout).toHaveBeenNthCalledWith(2, { refreshToken: newTokens.refreshToken });
+    expect(mockBegin.mock.calls).toEqual([[oldId], [newId]]);
+    if (oldFirst) {
+      await act(async () => { oldPending.resolve(response); await a; });
+      expectTeacherSession();
+      expect(mockEnd.mock.calls).toEqual([[oldId]]);
+      await act(async () => { newPending.resolve(response); await b; });
+    } else {
+      await act(async () => { newPending.resolve(response); await b; });
+      expect(mockEnd.mock.calls).toEqual([[newId]]);
+      await act(async () => { oldPending.resolve(response); await a; });
+    }
+    expect(mockEnd.mock.calls).toEqual(oldFirst ? [[oldId], [newId]] : [[newId], [oldId]]);
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+    expect(tokenService.hasTokens()).toBe(false);
+    expect(queryClient.getQueryData(['private'])).toBeUndefined();
+  });
 });
