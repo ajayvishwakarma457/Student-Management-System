@@ -60,6 +60,7 @@ const refreshClient = axios.create({
 let activeRefresh: RefreshOperation | null = null;
 const logoutSessions = new Set<number>();
 const passwordChangeSessions = new Set<number>();
+const logoutAllSessions = new Set<number>();
 
 // ==========================================
 // Classify Refresh Failure
@@ -174,10 +175,12 @@ async function executeRefresh(
 // ==========================================
 
 export const tokenRefreshService = {
-  async beginLogout(sessionId: number): Promise<void> {
+  async beginLogout(sessionId: number): Promise<void | false> {
     if (tokenService.getSessionId() !== sessionId) {
       throw new TokenRefreshError('SESSION_CHANGED', 'Authentication session has changed.');
     }
+    // Do not compete with a pending all-session revocation.
+    if (logoutAllSessions.has(sessionId)) return false;
     logoutSessions.add(sessionId);
     const pending = activeRefresh;
     if (pending?.revision === tokenService.getSessionRevision()) {
@@ -197,7 +200,7 @@ export const tokenRefreshService = {
       );
     }
 
-    if (logoutSessions.has(sessionId) || passwordChangeSessions.has(sessionId)) {
+    if (logoutSessions.has(sessionId) || passwordChangeSessions.has(sessionId) || logoutAllSessions.has(sessionId)) {
       throw new TokenRefreshError(
         'TEMPORARY_FAILURE', 'Another authentication operation is in progress.'
       );
@@ -215,11 +218,44 @@ export const tokenRefreshService = {
     passwordChangeSessions.delete(sessionId);
   },
 
+  async beginLogoutAll(sessionId: number): Promise<void> {
+    if (tokenService.getSessionId() !== sessionId) {
+      throw new TokenRefreshError('SESSION_CHANGED', 'Authentication session has changed.');
+    }
+
+    if (
+      logoutSessions.has(sessionId) ||
+      passwordChangeSessions.has(sessionId) ||
+      logoutAllSessions.has(sessionId)
+    ) {
+      throw new TokenRefreshError(
+        'TEMPORARY_FAILURE', 'Another authentication operation is in progress.'
+      );
+    }
+
+    // Acquire before waiting so no new refresh can start during revocation.
+    logoutAllSessions.add(sessionId);
+    const pending = activeRefresh;
+    if (pending?.revision === tokenService.getSessionRevision()) {
+      await pending.promise.catch(() => undefined);
+    }
+  },
+
+  endLogoutAll(sessionId: number): void {
+    logoutAllSessions.delete(sessionId);
+  },
+
   isLogoutInProgress(sessionId: number): boolean {
     return logoutSessions.has(sessionId);
   },
 
   refresh(): Promise<string> {
+    if (logoutAllSessions.has(tokenService.getSessionId())) {
+      return Promise.reject(new TokenRefreshError(
+        'TEMPORARY_FAILURE', 'Logout all sessions is in progress.'
+      ));
+    }
+
     if (logoutSessions.has(tokenService.getSessionId())) {
       return Promise.reject(new TokenRefreshError(
         'TEMPORARY_FAILURE', 'Logout is in progress.'

@@ -4,6 +4,7 @@ import { authApiService } from '../services/auth.service';
 import { tokenService } from '../services/token.service';
 import { tokenRefreshService } from '../services/token-refresh.service';
 import { useAuthStore } from '../stores/auth.store';
+import { ApiError } from '../utils/api-error';
 
 export type LogoutResult = {
   serverRevocation: 'confirmed' | 'unconfirmed' | 'not-required';
@@ -13,12 +14,17 @@ const activeLogouts = new Map<number, Promise<LogoutResult>>();
 
 async function executeLogout(sessionId: number): Promise<LogoutResult> {
   let serverRevocation: LogoutResult['serverRevocation'] = 'unconfirmed';
+  let blockedByLogoutAll = false;
 
   try {
     if (env.ENABLE_MOCK_AUTH) {
       serverRevocation = 'not-required';
     } else {
-      await tokenRefreshService.beginLogout(sessionId);
+      const acquired = await tokenRefreshService.beginLogout(sessionId);
+      if (acquired === false) {
+        blockedByLogoutAll = true;
+        throw new ApiError('Logout all sessions is already in progress.', 'CONFLICT', 409);
+      }
       if (tokenService.getSessionId() === sessionId) {
         const refreshToken = tokenService.getRefreshToken();
         if (refreshToken) {
@@ -27,7 +33,8 @@ async function executeLogout(sessionId: number): Promise<LogoutResult> {
         }
       }
     }
-  } catch {
+  } catch (error: unknown) {
+    if (blockedByLogoutAll) throw error;
     // Never expose token-bearing Axios errors to mutation state.
     serverRevocation = 'unconfirmed';
   } finally {
@@ -42,13 +49,14 @@ async function executeLogout(sessionId: number): Promise<LogoutResult> {
         !tokenService.hasTokens();
 
       if (
+        !blockedByLogoutAll &&
         (currentSessionId === sessionId || originalSessionInvalidated) &&
         useAuthStore.getState().status === 'authenticated'
       ) {
         await useAuthStore.getState().logout();
       }
     } finally {
-      tokenRefreshService.endLogout(sessionId);
+      if (!blockedByLogoutAll) tokenRefreshService.endLogout(sessionId);
     }
   }
 
