@@ -23,7 +23,8 @@ vi.mock('../../src/components/ui', async () => {
   const { useState } = await import('react');
   return {
     Avatar: ({ name }: { name: string }) => <span aria-hidden="true">{name.slice(0, 1)}</span>,
-    Button: ({ variant: _variant, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string }) => <button {...props} />,
+    // Button: ({ variant: _variant, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string }) => <button {...props} />,
+    Button: ({variant: _variant,...props}: ButtonHTMLAttributes<HTMLButtonElement> & {variant?: string;}) => {void _variant;return <button {...props} />},
     DropdownMenu: ({ trigger, items }: { trigger: ReactNode; items: { id: string; label: string; disabled?: boolean; onSelect: () => void }[] }) => {
       const [open, setOpen] = useState(false);
       return <><div onClick={() => setOpen(true)}>{trigger}</div>{open && <div role="menu">{items.map(item => <button key={item.id} role="menuitem" disabled={item.disabled} onClick={item.onSelect}>{item.label}</button>)}</div>}</>;
