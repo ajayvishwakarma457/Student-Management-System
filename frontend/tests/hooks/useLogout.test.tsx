@@ -283,4 +283,64 @@ describe('useLogout', () => {
     expect(tokenService.hasTokens()).toBe(false);
     expect(queryClient.getQueryData(['private'])).toBeUndefined();
   });
+
+  // Network failure handling: verify complete local cleanup for each failure.
+  describe('Network failure handling', () => {
+    const failures = [
+      { label: 'offline', code: 'ERR_NETWORK', status: undefined, offline: true },
+      { label: 'timeout', code: 'ECONNABORTED', status: undefined, offline: false },
+      { label: 'HTTP 500', code: 'ERR_BAD_RESPONSE', status: 500, offline: false },
+      { label: 'HTTP 503', code: 'ERR_BAD_RESPONSE', status: 503, offline: false },
+      { label: 'HTTP 401', code: 'ERR_BAD_REQUEST', status: 401, offline: false },
+      { label: 'HTTP 403', code: 'ERR_BAD_REQUEST', status: 403, offline: false },
+      { label: 'HTTP 429', code: 'ERR_BAD_REQUEST', status: 429, offline: false },
+    ];
+
+    it.each(failures)('cleans up locally after $label without retrying', async ({ code, status, offline }) => {
+      const sessionId = tokenService.getSessionId();
+      onlineManager.setOnline(!offline);
+      queryClient.setQueryData(['private'], { owner: user.id });
+      mockLogout.mockRejectedValueOnce(Object.assign(new Error('Logout request failed'), {
+        isAxiosError: true,
+        code,
+        response: status === undefined ? undefined : { status },
+      }));
+
+      expect(await runLogout()).toEqual({ serverRevocation: 'unconfirmed' });
+      expect(mockLogout).toHaveBeenCalledExactlyOnceWith({ refreshToken: tokens.refreshToken });
+      expect(tokenService.getAccessToken()).toBeNull();
+      expect(tokenService.getRefreshToken()).toBeNull();
+      expect(useAuthStore.getState()).toMatchObject({
+        user: null, status: 'unauthenticated', expiresAt: null, sessionEndReason: 'logout',
+      });
+      expect(queryClient.getQueryData(['private'])).toBeUndefined();
+      expect(mockEnd).toHaveBeenCalledExactlyOnceWith(sessionId);
+    });
+
+    it('does not expose token-bearing API errors in the logout result or mutation state', async () => {
+      const error = Object.assign(new Error(`Sensitive error: ${tokens.accessToken}`), {
+        isAxiosError: true,
+        config: {
+          headers: { Authorization: `Bearer ${tokens.accessToken}` },
+          data: JSON.stringify({ refreshToken: tokens.refreshToken }),
+        },
+        response: { status: 500, data: { secret: tokens.refreshToken } },
+      });
+      mockLogout.mockRejectedValueOnce(error);
+      const { result } = renderHook(() => useLogout(), { wrapper });
+      let outcome: LogoutResult | undefined;
+      await act(async () => { outcome = await result.current.mutateAsync(); });
+
+      expect(outcome).toEqual({ serverRevocation: 'unconfirmed' });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(result.current.error).toBeNull();
+      expect(result.current.failureReason).toBeNull();
+      expect(result.current.data).toEqual({ serverRevocation: 'unconfirmed' });
+      const exposed = JSON.stringify({ outcome, data: result.current.data, error: result.current.error, failureReason: result.current.failureReason });
+      expect(exposed).not.toContain(tokens.accessToken);
+      expect(exposed).not.toContain(tokens.refreshToken);
+      expect(tokenService.hasTokens()).toBe(false);
+      expect(mockLogout).toHaveBeenCalledTimes(1);
+    });
+  });
 });
