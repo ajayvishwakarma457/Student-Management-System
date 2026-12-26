@@ -4,6 +4,7 @@ import {
   ChevronDown,
   KeyRound,
   LogOut,
+  ShieldAlert,
 } from 'lucide-react';
 
 import { toast } from 'sonner';
@@ -11,7 +12,9 @@ import { toast } from 'sonner';
 import { useAuthStore } from '../../stores';
 import { useLogout } from '../../hooks/useLogout';
 import { useChangePassword } from '../../hooks/useChangePassword';
+import { useLogoutAll } from '../../hooks/useLogoutAll';
 import { ChangePasswordDialog } from '../../features/auth/components/ChangePasswordDialog';
+import { LogoutAllDialog } from '../../features/auth/components/LogoutAllDialog';
 import { env } from '../../config/env';
 import { tokenService } from '../../services/token.service';
 import { ApiError } from '../../utils/api-error';
@@ -23,7 +26,7 @@ import {
   DropdownMenu,
 } from '../../components/ui';
 
-interface ConnectedChangePasswordDialogProps {
+interface ConnectedDialogProps {
   sessionId: number;
   onOpenChange: (open: boolean) => void;
 }
@@ -33,7 +36,7 @@ interface ConnectedChangePasswordDialogProps {
 function ConnectedChangePasswordDialog({
   sessionId,
   onOpenChange,
-}: ConnectedChangePasswordDialogProps) {
+}: ConnectedDialogProps) {
   const { mutateAsync } = useChangePassword();
 
   async function handleSubmit(payload: ChangePasswordApiRequest) {
@@ -72,6 +75,52 @@ function ConnectedChangePasswordDialog({
   );
 }
 
+// Like the password mutation, mount this only when its dialog is open.
+function ConnectedLogoutAllDialog({
+  sessionId,
+  onOpenChange,
+}: ConnectedDialogProps) {
+  const { mutateAsync } = useLogoutAll();
+
+  async function handleConfirm() {
+    // Pass the session that opened the confirmation, not the latest session.
+    const result = await mutateAsync(sessionId);
+
+    // The hook cleared the current session after backend confirmation.
+    // Suppress a stale success notification if another login has since started.
+    if (
+      result.success &&
+      tokenService.getSessionId() === sessionId + 1 &&
+      !tokenService.hasTokens() &&
+      useAuthStore.getState().status === 'unauthenticated'
+    ) {
+      toast.success('Logged out from all sessions successfully. Please sign in again.');
+    }
+  }
+
+  return (
+    <LogoutAllDialog
+      open
+      onOpenChange={onOpenChange}
+      onConfirm={handleConfirm}
+    />
+  );
+}
+
+type AccountDialog = {
+  kind: 'change-password' | 'logout-all';
+  sessionId: number;
+};
+
+function belongsToCurrentSession(dialog: AccountDialog | null): dialog is AccountDialog {
+  return (
+    !env.ENABLE_MOCK_AUTH &&
+    dialog !== null &&
+    tokenService.getSessionId() === dialog.sessionId &&
+    tokenService.hasTokens()
+  );
+}
+
 export default function UserMenu() {
   const user = useAuthStore(
     (state) => state.user
@@ -80,40 +129,42 @@ export default function UserMenu() {
   const { mutateAsync, isPending: loading } = useLogout();
   const submittingRef = useRef(false);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
-  const [passwordSessionId, setPasswordSessionId] = useState<number | null>(null);
+  const [accountDialog, setAccountDialog] = useState<AccountDialog | null>(null);
+  // A synchronous ref prevents two actions before a React render commits.
+  const dialogRef = useRef<AccountDialog | null>(null);
 
-  const passwordDialogOpen =
-    !env.ENABLE_MOCK_AUTH &&
-    passwordSessionId !== null &&
-    tokenService.getSessionId() === passwordSessionId &&
-    tokenService.hasTokens();
+  const currentDialog = belongsToCurrentSession(accountDialog) ? accountDialog : null;
+  const dialogOpen = currentDialog !== null;
 
-  function openChangePassword() {
+  function openAccountDialog(kind: AccountDialog['kind']) {
     if (
       env.ENABLE_MOCK_AUTH ||
       loading ||
       submittingRef.current ||
-      passwordDialogOpen ||
+      belongsToCurrentSession(dialogRef.current) ||
       !tokenService.hasTokens() ||
       useAuthStore.getState().status !== 'authenticated'
     ) {
       return;
     }
 
-    setPasswordSessionId(tokenService.getSessionId());
+    const next = { kind, sessionId: tokenService.getSessionId() };
+    dialogRef.current = next;
+    setAccountDialog(next);
   }
 
-  function handlePasswordDialogOpenChange(open: boolean) {
-    if (open) return;
+  function handleDialogOpenChange(dialog: AccountDialog, open: boolean) {
+    if (open || dialogRef.current !== dialog) return;
 
-    setPasswordSessionId(null);
+    dialogRef.current = null;
+    setAccountDialog(null);
 
-    // The dialog was opened from a dropdown rather than a Dialog.Trigger.
-    // Restore keyboard focus after its portal has been removed on cancellation.
-    const sessionId = passwordSessionId;
+    // The dialog was opened via a dropdown rather than a Dialog.Trigger.
+    // Restore focus on cancel, but not over a newly opened dialog or login.
     requestAnimationFrame(() => {
       if (
-        tokenService.getSessionId() === sessionId &&
+        dialogRef.current === null &&
+        tokenService.getSessionId() === dialog.sessionId &&
         useAuthStore.getState().status === 'authenticated'
       ) {
         accountButtonRef.current?.focus();
@@ -122,7 +173,7 @@ export default function UserMenu() {
   }
 
   async function handleLogout() {
-    if (submittingRef.current || loading || passwordDialogOpen) return;
+    if (submittingRef.current || loading || belongsToCurrentSession(dialogRef.current)) return;
 
     submittingRef.current = true;
 
@@ -185,8 +236,18 @@ export default function UserMenu() {
                 id: 'change-password',
                 label: 'Change password',
                 icon: <KeyRound size={16} />,
-                disabled: loading || passwordDialogOpen || !tokenService.hasTokens(),
-                onSelect: openChangePassword,
+                disabled: loading || dialogOpen || !tokenService.hasTokens(),
+                onSelect: () => openAccountDialog('change-password'),
+              }]
+            : []),
+          ...(!env.ENABLE_MOCK_AUTH
+            ? [{
+                id: 'logout-all',
+                label: 'Logout all sessions',
+                icon: <ShieldAlert size={16} />,
+                destructive: true,
+                disabled: loading || dialogOpen || !tokenService.hasTokens(),
+                onSelect: () => openAccountDialog('logout-all'),
               }]
             : []),
           {
@@ -194,18 +255,25 @@ export default function UserMenu() {
             label: loading ? 'Logging out...' : 'Logout',
             icon: <LogOut size={16} />,
             destructive: true,
-            disabled: loading || passwordDialogOpen,
+            disabled: loading || dialogOpen,
             onSelect: () => {
               void handleLogout();
             },
           },
         ]}
       />
-      {passwordDialogOpen && passwordSessionId !== null && (
+      {currentDialog?.kind === 'change-password' && (
         <ConnectedChangePasswordDialog
-          key={passwordSessionId}
-          sessionId={passwordSessionId}
-          onOpenChange={handlePasswordDialogOpenChange}
+          key={currentDialog.sessionId}
+          sessionId={currentDialog.sessionId}
+          onOpenChange={(open) => handleDialogOpenChange(currentDialog, open)}
+        />
+      )}
+      {currentDialog?.kind === 'logout-all' && (
+        <ConnectedLogoutAllDialog
+          key={currentDialog.sessionId}
+          sessionId={currentDialog.sessionId}
+          onOpenChange={(open) => handleDialogOpenChange(currentDialog, open)}
         />
       )}
     </>
