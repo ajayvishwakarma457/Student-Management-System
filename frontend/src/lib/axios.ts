@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 import type {
+  AxiosRequestConfig,
   InternalAxiosRequestConfig,
 } from 'axios';
 
@@ -24,8 +25,13 @@ import {
 // Authentication Request Configuration
 // ==========================================
 
+export interface SessionBoundRequestConfig extends AxiosRequestConfig {
+  _expectedSessionId: number;
+}
+
 interface AuthRequestConfig
   extends InternalAxiosRequestConfig {
+  _expectedSessionId?: number;
   _retry?: boolean;
   _sessionId?: number;
   _tokenRevision?: number;
@@ -37,6 +43,10 @@ interface AuthRequestConfig
 
 function isLogoutEndpoint(url?: string): boolean {
   return url?.split('?')[0].replace(/\/+$/, '') === '/auth/logout';
+}
+
+function isChangePasswordEndpoint(url?: string): boolean {
+  return url?.split('?')[0].replace(/\/+$/, '') === '/auth/change-password';
 }
 
 function isPublicAuthEndpoint(
@@ -84,6 +94,17 @@ apiClient.interceptors.request.use(
 
     const currentSessionId =
       tokenService.getSessionId();
+
+    // A credential-changing request must never run against a newer login.
+    if (
+      config._expectedSessionId !== undefined &&
+      config._expectedSessionId !== currentSessionId
+    ) {
+      throw new ApiError(
+        'Authentication session has changed.',
+        'CANCELLED'
+      );
+    }
 
     if (
       config._retry &&
@@ -196,6 +217,8 @@ apiClient.interceptors.response.use(
         !originalRequest.signal?.aborted &&
         !isPublicAuthEndpoint(originalRequest.url) &&
         !isLogoutEndpoint(originalRequest.url) &&
+        // A password change is a one-shot, sensitive operation.
+        !isChangePasswordEndpoint(originalRequest.url) &&
         tokenService.hasTokens() &&
         originalRequest._sessionId ===
           tokenService.getSessionId();

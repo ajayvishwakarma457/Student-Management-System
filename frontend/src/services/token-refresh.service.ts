@@ -59,6 +59,7 @@ const refreshClient = axios.create({
 
 let activeRefresh: RefreshOperation | null = null;
 const logoutSessions = new Set<number>();
+const passwordChangeSessions = new Set<number>();
 
 // ==========================================
 // Classify Refresh Failure
@@ -189,10 +190,45 @@ export const tokenRefreshService = {
     logoutSessions.delete(sessionId);
   },
 
+  async beginPasswordChange(sessionId: number): Promise<void> {
+    if (tokenService.getSessionId() !== sessionId) {
+      throw new TokenRefreshError(
+        'SESSION_CHANGED', 'Authentication session has changed.'
+      );
+    }
+
+    if (logoutSessions.has(sessionId) || passwordChangeSessions.has(sessionId)) {
+      throw new TokenRefreshError(
+        'TEMPORARY_FAILURE', 'Another authentication operation is in progress.'
+      );
+    }
+
+    // Separate from logout: one operation must not release the other's lock.
+    passwordChangeSessions.add(sessionId);
+    const pending = activeRefresh;
+    if (pending?.revision === tokenService.getSessionRevision()) {
+      await pending.promise.catch(() => undefined);
+    }
+  },
+
+  endPasswordChange(sessionId: number): void {
+    passwordChangeSessions.delete(sessionId);
+  },
+
+  isLogoutInProgress(sessionId: number): boolean {
+    return logoutSessions.has(sessionId);
+  },
+
   refresh(): Promise<string> {
     if (logoutSessions.has(tokenService.getSessionId())) {
       return Promise.reject(new TokenRefreshError(
         'TEMPORARY_FAILURE', 'Logout is in progress.'
+      ));
+    }
+
+    if (passwordChangeSessions.has(tokenService.getSessionId())) {
+      return Promise.reject(new TokenRefreshError(
+        'TEMPORARY_FAILURE', 'Password change is in progress.'
       ));
     }
 

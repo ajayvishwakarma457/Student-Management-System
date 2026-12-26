@@ -1,4 +1,6 @@
 import { apiClient } from '../lib/axios';
+import type { SessionBoundRequestConfig } from '../lib/axios';
+import { tokenService } from './token.service';
 
 import { parseAuthUser } from
   '../features/auth/schemas/auth-user.schema';
@@ -100,12 +102,18 @@ export const authApiService = {
   // ========================================
 
   async changePassword(
-    payload: ChangePasswordApiRequest
+    payload: ChangePasswordApiRequest,
+    expectedSessionId = tokenService.getSessionId()
   ): Promise<ChangePasswordApiResponse> {
+    const config: SessionBoundRequestConfig = {
+      _expectedSessionId: expectedSessionId,
+    };
+
     const { data } =
       await apiClient.post<ChangePasswordApiResponse>(
         '/auth/change-password',
-        payload
+        payload,
+        config
       );
 
     if (data?.success !== true) {
