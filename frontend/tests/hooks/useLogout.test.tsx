@@ -1,0 +1,166 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useLogout } from '../../src/hooks/useLogout';
+import type { LogoutResult } from '../../src/hooks/useLogout';
+import { tokenService } from '../../src/services/token.service';
+import { useAuthStore } from '../../src/stores/auth.store';
+import { ROLES } from '../../src/constants/roles';
+
+const { mockEnv, mockLogout, mockBegin, mockEnd, client } = vi.hoisted(() => ({
+  mockEnv: { ENABLE_MOCK_AUTH: false, IS_DEVELOPMENT: true },
+  mockLogout: vi.fn(), mockBegin: vi.fn(), mockEnd: vi.fn(),
+  client: { current: null as unknown },
+}));
+vi.mock('../../src/config/env', () => ({ env: mockEnv }));
+vi.mock('../../src/services/auth.service', () => ({ authApiService: { logout: mockLogout } }));
+vi.mock('../../src/services/token-refresh.service', () => ({ tokenRefreshService: { beginLogout: mockBegin, endLogout: mockEnd } }));
+vi.mock('../../src/lib/query-client', () => ({ get queryClient() { return client.current; } }));
+
+const user = { id: 'admin-1', name: 'Admin', email: 'admin@example.com', role: ROLES.ADMIN };
+const teacher = { id: 'teacher-1', name: 'Teacher', email: 'teacher@example.com', role: ROLES.TEACHER };
+const tokens = { accessToken: 'access-test', refreshToken: 'refresh-test' };
+const newTokens = { accessToken: 'access-new', refreshToken: 'refresh-new' };
+const response = { success: true, message: 'Logged out' };
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(r => { resolve = r; });
+  return { promise, resolve };
+}
+
+describe('useLogout', () => {
+  let queryClient: QueryClient;
+  let previousOnline: boolean;
+  function wrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  }
+  async function runLogout() {
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    let outcome: LogoutResult | undefined;
+    await act(async () => { outcome = await result.current.mutateAsync(); });
+    return outcome;
+  }
+  beforeEach(async () => {
+    previousOnline = onlineManager.isOnline();
+    onlineManager.setOnline(true);
+    mockEnv.ENABLE_MOCK_AUTH = false;
+    mockLogout.mockReset().mockResolvedValue(response);
+    mockBegin.mockReset().mockResolvedValue(undefined);
+    mockEnd.mockReset();
+    queryClient = new QueryClient({ defaultOptions: { mutations: { retry: 3 } } });
+    client.current = queryClient;
+    await useAuthStore.getState().setSession({ user, tokens, expiresAt: Date.now() + 60000 });
+  });
+  afterEach(async () => {
+    cleanup();
+    await useAuthStore.getState().reset();
+    queryClient.clear();
+    onlineManager.setOnline(previousOnline);
+  });
+  it('confirms successful server logout', async () => {
+    expect(await runLogout()).toEqual({ serverRevocation: 'confirmed' });
+  });
+  it('sends the current refresh token', async () => {
+    await runLogout();
+    expect(mockLogout).toHaveBeenCalledExactlyOnceWith({ refreshToken: tokens.refreshToken });
+  });
+  it('clears the access token', async () => {
+    await runLogout();
+    expect(tokenService.getAccessToken()).toBeNull();
+  });
+  it('clears the refresh token', async () => {
+    await runLogout();
+    expect(tokenService.getRefreshToken()).toBeNull();
+  });
+  it('clears authentication state', async () => {
+    await runLogout();
+    expect(useAuthStore.getState()).toMatchObject({ user: null, status: 'unauthenticated', expiresAt: null, sessionEndReason: 'logout' });
+  });
+  it('clears previous query data', async () => {
+    queryClient.setQueryData(['private'], { owner: user.id });
+    await runLogout();
+    expect(queryClient.getQueryData(['private'])).toBeUndefined();
+  });
+  it('logs out locally in mock mode', async () => {
+    mockEnv.ENABLE_MOCK_AUTH = true;
+    await useAuthStore.getState().setSession({ user, expiresAt: Date.now() + 60000 });
+    expect(await runLogout()).toEqual({ serverRevocation: 'not-required' });
+    expect(mockLogout).not.toHaveBeenCalled();
+    expect(mockBegin).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+  });
+  it('cleans up when refresh token is missing', async () => {
+    tokenService.clearTokens();
+    expect(await runLogout()).toEqual({ serverRevocation: 'unconfirmed' });
+    expect(mockLogout).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+  });
+  it('skips backend logout for unauthenticated users', async () => {
+    await useAuthStore.getState().logout();
+    expect(await runLogout()).toEqual({ serverRevocation: 'not-required' });
+    expect(mockLogout).not.toHaveBeenCalled();
+  });
+  it('cleans up after server failure', async () => {
+    mockLogout.mockRejectedValue(new Error('Server error'));
+    expect(await runLogout()).toEqual({ serverRevocation: 'unconfirmed' });
+    expect(tokenService.hasTokens()).toBe(false);
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+  });
+  it('handles network failure without exposing the original error', async () => {
+    mockLogout.mockRejectedValue(new Error('Network error'));
+    expect(await runLogout()).toEqual({ serverRevocation: 'unconfirmed' });
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+  });
+  it('deduplicates concurrent logout calls', async () => {
+    const pending = deferred<typeof response>();
+    mockLogout.mockReturnValue(pending.promise);
+    const first = renderHook(() => useLogout(), { wrapper });
+    const second = renderHook(() => useLogout(), { wrapper });
+    let a!: Promise<LogoutResult>;
+    let b!: Promise<LogoutResult>;
+    act(() => { a = first.result.current.mutateAsync(); b = second.result.current.mutateAsync(); });
+    await waitFor(() => expect(queryClient.isMutating({ mutationKey: ['auth', 'logout'] })).toBe(2));
+    await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
+    await act(async () => { pending.resolve(response); expect(await Promise.all([a, b])).toEqual([{ serverRevocation: 'confirmed' }, { serverRevocation: 'confirmed' }]); });
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+  });
+  it('preserves a new session and its cache during old logout', async () => {
+    const pending = deferred<typeof response>();
+    mockLogout.mockReturnValue(pending.promise);
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    let operation!: Promise<LogoutResult>;
+    act(() => { operation = result.current.mutateAsync(); });
+    await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await useAuthStore.getState().setSession({ user: teacher, tokens: newTokens, expiresAt: Date.now() + 60000 });
+      queryClient.setQueryData(['private'], teacher.id);
+      pending.resolve(response);
+      await operation;
+    });
+    expect(useAuthStore.getState().user).toEqual(teacher);
+    expect(tokenService.getRefreshToken()).toBe(newTokens.refreshToken);
+    expect(queryClient.getQueryData(['private'])).toBe(teacher.id);
+  });
+  it('releases the logout lock even when coordination fails', async () => {
+    const sessionId = tokenService.getSessionId();
+    mockBegin.mockRejectedValue(new Error('Coordination failed'));
+    expect(await runLogout()).toEqual({ serverRevocation: 'unconfirmed' });
+    expect(mockEnd).toHaveBeenCalledExactlyOnceWith(sessionId);
+    expect(mockLogout).not.toHaveBeenCalled();
+  });
+  it('executes offline and overrides mutation retry defaults', async () => {
+    onlineManager.setOnline(false);
+    mockLogout.mockRejectedValue(new Error('Offline'));
+    expect(await runLogout()).toEqual({ serverRevocation: 'unconfirmed' });
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+  });
+  it('clears local authentication if pending refresh invalidates tokens during logout', async () => {
+    mockBegin.mockImplementation(async () => { tokenService.clearTokens(); });
+    expect(await runLogout()).toEqual({ serverRevocation: 'unconfirmed' });
+    expect(mockLogout).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+    expect(useAuthStore.getState().user).toBeNull();
+  });
+});

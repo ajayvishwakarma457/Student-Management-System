@@ -32,8 +32,19 @@ async function executeLogout(sessionId: number): Promise<LogoutResult> {
     serverRevocation = 'unconfirmed';
   } finally {
     try {
-      if (tokenService.getSessionId() === sessionId &&
-          useAuthStore.getState().status === 'authenticated') {
+      const currentSessionId = tokenService.getSessionId();
+      // A rejected refresh can invalidate the original tokens before
+      // the logout operation finishes. A new real login installs tokens
+      // and advances the session ID again.
+      const originalSessionInvalidated =
+        !env.ENABLE_MOCK_AUTH &&
+        currentSessionId === sessionId + 1 &&
+        !tokenService.hasTokens();
+
+      if (
+        (currentSessionId === sessionId || originalSessionInvalidated) &&
+        useAuthStore.getState().status === 'authenticated'
+      ) {
         await useAuthStore.getState().logout();
       }
     } finally {
