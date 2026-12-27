@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 
+import { browserSessionService } from '../services/browser-session.service';
 import { env } from '../config/env';
 import { authApiService } from '../services/auth.service';
 import { tokenService } from '../services/token.service';
@@ -105,6 +106,18 @@ async function executeChangePassword(
     throw sessionChanged();
   }
 
+  if (tokenService.getMode() === 'browser') {
+    try {
+      return await browserSessionService.revoke(
+        sessionId,
+        () => authApiService.browserChangePassword(payload, sessionId),
+        (error) => error instanceof ApiError &&
+          (error.code === 'VALIDATION_ERROR' || error.code === 'FORBIDDEN' || error.code === 'RATE_LIMIT')
+      );
+    } catch (error) {
+      throw sanitizeFailure(error);
+    }
+  }
   let locked = false;
 
   try {

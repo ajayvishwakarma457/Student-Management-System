@@ -5,6 +5,7 @@ import type {
   InternalAxiosRequestConfig,
 } from 'axios';
 
+import { browserSessionService, isBrowserSessionCurrent } from '../services/browser-session.service';
 import { env } from '../config/env';
 import { useAuthStore } from '../stores/auth.store';
 
@@ -111,6 +112,13 @@ apiClient.interceptors.request.use(
     const currentSessionId =
       tokenService.getSessionId();
 
+    if (tokenService.getMode() === 'browser' &&
+      !isPublicAuthEndpoint(config.url) && !isBrowserLogoutEndpoint(config.url) &&
+      !isBrowserSessionCurrent()) {
+      browserSessionService.reconcile();
+      throw new ApiError('Authentication session has changed.', 'CANCELLED');
+    }
+
     // A credential-changing request must never run against a newer login.
     if (
       config._expectedSessionId !== undefined &&
@@ -194,6 +202,13 @@ apiClient.interceptors.response.use(
     const config =
       response.config as AuthRequestConfig;
 
+    if (tokenService.getMode() === 'browser' &&
+      !isPublicAuthEndpoint(config.url) && !isBrowserLogoutEndpoint(config.url) &&
+      !isBrowserSessionCurrent()) {
+      browserSessionService.reconcile();
+      return Promise.reject(new ApiError('Authentication session has changed.', 'CANCELLED'));
+    }
+
     // Reject successful responses from old sessions.
     if (
       !isPublicAuthEndpoint(config.url) &&
@@ -238,6 +253,13 @@ apiClient.interceptors.response.use(
         );
       }
 
+      if (originalRequest && tokenService.getMode() === 'browser' &&
+        !isPublicAuthEndpoint(originalRequest.url) && !isBrowserLogoutEndpoint(originalRequest.url) &&
+        !isBrowserSessionCurrent()) {
+        browserSessionService.reconcile();
+        return Promise.reject(new ApiError('Authentication session has changed.', 'CANCELLED'));
+      }
+
       const canRefresh =
         !env.ENABLE_MOCK_AUTH &&
         error.response?.status === 401 &&
@@ -272,7 +294,9 @@ apiClient.interceptors.response.use(
               tokenService.getAccessToken();
           } else {
             accessToken =
-              await tokenRefreshService.refresh();
+              tokenService.getMode() === 'browser'
+                ? await browserSessionService.refresh(sessionId)
+                : await tokenRefreshService.refresh();
           }
 
           // Prevent cross-session request retries.

@@ -1,3 +1,4 @@
+import PageLoader from '../components/common/PageLoader';
 import {
   Navigate,
   Outlet,
@@ -19,7 +20,10 @@ export default function RoleGuard({
     (state) => state.user
   );
 
-  if (!user) {
+  const status = useAuthStore((state) => state.status);
+  if (status === 'restoring' || status === 'restore-error') return <PageLoader />;
+
+  if (status !== 'authenticated' || !user) {
     return (
       <Navigate
         to={ROUTES.LOGIN}

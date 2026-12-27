@@ -1,3 +1,4 @@
+import PageLoader from '../components/common/PageLoader';
 import {
   Navigate,
   Outlet,
@@ -17,6 +18,7 @@ export default function ProtectedRoute() {
   );
 
   const location = useLocation();
+  if (status === 'restoring' || status === 'restore-error') return <PageLoader />;
 
   if (
     status !== 'authenticated' ||

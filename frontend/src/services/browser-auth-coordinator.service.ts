@@ -93,12 +93,21 @@ export const browserAuthCoordinator = {
   // A fresh login always changes generation, even for the same account.
   // Block restoration BEFORE dispatch; if login fails or the tab disappears,
   // the prior cookie is not silently restored by another tab.
-  login<T>(expected: BrowserSessionMarker | null, perform: () => Promise<T>) {
+  login<T>(expected: BrowserSessionMarker | null, perform: () => Promise<T>,
+    commit?: (marker: BrowserSessionMarker, value: T) => Promise<void>) {
     return exclusive(expected, async () => {
       const barrier = publish('blocked');
       const value = await perform();
       assertCurrent(barrier);
       const marker = publish('active');
+      if (commit) {
+        try { await commit(marker, value); }
+        catch (error) {
+          assertCurrent(marker);
+          publish('blocked');
+          throw error;
+        }
+      }
       return { marker, value };
     });
   },

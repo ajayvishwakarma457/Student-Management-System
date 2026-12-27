@@ -1,3 +1,4 @@
+import PageLoader from '../components/common/PageLoader';
 import {
   Navigate,
   Outlet,
@@ -14,6 +15,8 @@ export default function PublicRoute() {
   const status = useAuthStore(
     (state) => state.status
   );
+
+  if (status === 'restoring' || status === 'restore-error') return <PageLoader />;
 
   if (
     status === 'authenticated' &&

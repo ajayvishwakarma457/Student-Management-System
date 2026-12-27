@@ -1,92 +1,27 @@
 import { useMutation } from '@tanstack/react-query';
 
 import { env } from '../config/env';
-import { authApiService } from '../services/auth.service';
-import { tokenService } from '../services/token.service';
-import { useAuthStore } from '../stores/auth.store';
+import { browserSessionService } from '../services/browser-session.service';
+import type { LoginApiRequest } from '../types/auth-api.types';
+import { ApiError } from '../utils/api-error';
 
-import type {
-  LoginApiRequest,
-} from '../types/auth-api.types';
-
-import type {
-  AuthSession,
-} from '../types/auth.types';
-
-// Prevent an older login response from replacing
-// a newer login attempt.
-let loginAttemptRevision = 0;
+let pending = false;
 
 export function useRealLogin() {
   return useMutation({
     mutationKey: ['auth', 'login', 'real'],
-
-    // Authentication requests must not automatically retry.
     retry: false,
-
-    // Remove sensitive mutation data when it becomes unused.
     gcTime: 0,
-
-    mutationFn: async (
-      credentials: LoginApiRequest
-    ) => {
-      if (env.ENABLE_MOCK_AUTH) {
-        throw new Error(
-          'Real authentication is disabled in mock mode.'
-        );
+    mutationFn: async (credentials: LoginApiRequest) => {
+      if (env.ENABLE_MOCK_AUTH || pending) {
+        throw new ApiError('Sign-in is unavailable or already in progress.', 'CONFLICT', 409);
       }
-
-      const attemptRevision = ++loginAttemptRevision;
-
-      const initialSessionId =
-        tokenService.getSessionId();
-
-      const result = await authApiService.login({
-        email: credentials.email.trim(),
-        password: credentials.password,
-      });
-
-      // Reject stale login responses.
-      if (
-        attemptRevision !== loginAttemptRevision ||
-        initialSessionId !== tokenService.getSessionId()
-      ) {
-        throw new Error(
-          'Authentication attempt is no longer active.'
-        );
+      pending = true;
+      try {
+        return await browserSessionService.login({ email: credentials.email.trim(), password: credentials.password });
+      } finally {
+        pending = false;
       }
-
-      const session: AuthSession = {
-        user: result.user,
-
-        tokens: {
-          accessToken: result.accessToken,
-          refreshToken: result.refreshToken,
-        },
-
-        // Compatibility with the existing AuthSession type.
-        expiresAt: Date.now() + 15 * 60 * 1000,
-      };
-
-      await useAuthStore
-        .getState()
-        .setSession(session);
-
-      const authState = useAuthStore.getState();
-
-      if (
-        attemptRevision !== loginAttemptRevision ||
-        authState.status !== 'authenticated' ||
-        !tokenService.hasTokens()
-      ) {
-        throw new Error(
-          'Authentication session is no longer active.'
-        );
-      }
-
-      // Return only user details.
-      // Do not return JWT tokens to the mutation cache.
-      return result.user;
     },
   });
 }

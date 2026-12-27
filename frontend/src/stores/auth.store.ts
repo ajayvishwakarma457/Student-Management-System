@@ -5,9 +5,12 @@ import { env } from '../config/env';
 import { queryClient } from '../lib/query-client';
 import { tokenService } from '../services/token.service';
 
+import { browserAuthCoordinator, type BrowserSessionMarker } from '../services/browser-auth-coordinator.service';
+
 import type {
+  BrowserAuthSession,
+  BrowserAuthStatus,
   AuthUser,
-  AuthStatus,
   AuthSession,
   SessionEndReason,
 } from '../types/auth.types';
@@ -18,7 +21,8 @@ import type {
 
 interface AuthState {
   user: AuthUser | null;
-  status: AuthStatus;
+  status: BrowserAuthStatus;
+  browserMarker: BrowserSessionMarker | null;
   expiresAt: number | null;
   sessionEndReason: SessionEndReason;
 }
@@ -29,6 +33,8 @@ interface AuthState {
 
 interface AuthActions {
   setSession: (session: AuthSession) => Promise<void>;
+  setBrowserSession: (session: BrowserAuthSession, marker: BrowserSessionMarker, expectedSessionId: number) => Promise<void>;
+  setRestoreStatus: (status: 'restoring' | 'restore-error') => void;
 
   updateUser: (
     user: AuthUser,
@@ -51,6 +57,7 @@ type AuthStore = AuthState & AuthActions;
 const initialState: AuthState = {
   user: null,
   status: 'unauthenticated',
+  browserMarker: null,
   expiresAt: null,
   sessionEndReason: null,
 };
@@ -80,6 +87,26 @@ export const useAuthStore = create<AuthStore>()(
       // ====================================
       // Set Session
       // ====================================
+
+      setRestoreStatus: (status) => set({ ...initialState, status }),
+
+      setBrowserSession: async (session, marker, expectedSessionId) => {
+        if (env.ENABLE_MOCK_AUTH || marker.state !== 'active' ||
+            !browserAuthCoordinator.isCurrent(marker) ||
+            tokenService.getSessionId() !== expectedSessionId) {
+          throw new Error('Authentication session has changed.');
+        }
+        const revision = ++sessionRevision;
+        tokenService.clearTokens();
+        const tokenRevision = tokenService.getSessionRevision();
+        set({ ...initialState, status: 'restoring' });
+        await clearSessionCache(revision);
+        if (revision !== sessionRevision || !browserAuthCoordinator.isCurrent(marker) ||
+            !tokenService.setBrowserTokens(session.tokens, tokenRevision)) {
+          throw new Error('Authentication session has changed.');
+        }
+        set({ ...initialState, user: session.user, status: 'authenticated', browserMarker: marker });
+      },
 
       setSession: async (session) => {
         if (

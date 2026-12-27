@@ -4,6 +4,8 @@ import { env } from '../config/env';
 import { tokenService } from './token.service';
 
 import type { AuthTokens } from './token.service';
+import { parseAuthUser } from '../features/auth/schemas/auth-user.schema';
+import type { CurrentUserApiResponse } from '../types/auth-api.types';
 import type { BrowserRefreshTokenApiResponse } from '../types/auth-api.types';
 
 // ==========================================
@@ -218,6 +220,19 @@ async function executeRefresh(
 export const tokenRefreshService = {
   // Staged transport only; not wired to the application until coordination.
   requestBrowserAccessToken,
+
+  async requestBrowserUser(accessToken: string) {
+    if (env.ENABLE_MOCK_AUTH) throw new TokenRefreshError('TEMPORARY_FAILURE', 'Live authentication disabled.');
+    try {
+      const { data } = await refreshClient.get<CurrentUserApiResponse>('/auth/me', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (data?.success !== true || !data.data) throw new TokenRefreshError('INVALID_RESPONSE', 'Invalid user response.');
+      return parseAuthUser(data.data);
+    } catch (error) {
+      throw classifyRefreshError(error);
+    }
+  },
 
   async beginLogout(sessionId: number): Promise<void | false> {
     if (tokenService.getSessionId() !== sessionId) {

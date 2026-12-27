@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { browserSessionService } from '../services/browser-session.service';
 import { env } from '../config/env';
 import { authApiService } from '../services/auth.service';
 import { tokenService } from '../services/token.service';
@@ -13,6 +14,10 @@ export type LogoutResult = {
 const activeLogouts = new Map<number, Promise<LogoutResult>>();
 
 async function executeLogout(sessionId: number): Promise<LogoutResult> {
+  if (tokenService.getMode() === 'browser') {
+    const confirmed = await browserSessionService.logout(sessionId);
+    return { serverRevocation: confirmed ? 'confirmed' : 'unconfirmed' };
+  }
   let serverRevocation: LogoutResult['serverRevocation'] = 'unconfirmed';
   let blockedByLogoutAll = false;
 

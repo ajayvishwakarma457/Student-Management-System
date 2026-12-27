@@ -1,3 +1,4 @@
+import PageLoader from '../components/common/PageLoader';
 import { Navigate } from 'react-router-dom';
 
 import { useAuthStore } from '../stores';
@@ -16,6 +17,8 @@ export default function RoleRedirect() {
   const status = useAuthStore(
     (state) => state.status
   );
+
+  if (status === 'restoring' || status === 'restore-error') return <PageLoader />;
 
   const destination =
     status === 'authenticated' &&
