@@ -1,3 +1,14 @@
+import { Course } from '../courses/course.model.js';
+
+import {
+  AttendanceStatus,
+} from '../attendance/attendance.types.js';
+
+import {
+  ResultStatus,
+} from '../results/result.types.js';
+
+
 import { Result } from '../results/result.model.js';
 import type { ResultQueryInput } from '../results/result.validation.js';
 import { Exam } from '../exams/exam.model.js';
@@ -115,4 +126,133 @@ export const teacherPortalRepository = {
     ]);
     return { results, pagination: pagination(page, limit, total) };
   },
+  async getDashboardData(
+  teacherId: Types.ObjectId,
+  now: Date
+) {
+  // 1. Retrieve courses assigned to the teacher
+  const courses = await Course.find({
+    teacherId,
+  })
+    .select('_id courseCode name description status')
+    .sort({ name: 1, _id: 1 })
+    .lean()
+    .exec();
+
+  const courseIds = courses.map(
+    (course) => course._id
+  );
+
+  // 2. Retrieve subjects and enrolled student IDs
+  const [subjects, studentIds] = await Promise.all([
+    Subject.find({
+      courseId: { $in: courseIds },
+    })
+      .select('_id courseId name')
+      .lean()
+      .exec(),
+
+    Enrollment.distinct('studentId', {
+      courseId: { $in: courseIds },
+      status: EnrollmentStatus.ACTIVE,
+    }).exec(),
+  ]);
+
+  const subjectIds = subjects.map(
+    (subject) => subject._id
+  );
+
+  // 3. Define ownership filters
+  const attendanceFilter = {
+    subjectId: { $in: subjectIds },
+  };
+
+  const examFilter = {
+    subjectId: { $in: subjectIds },
+  };
+
+  const upcomingExamFilter = {
+    ...examFilter,
+    examDate: { $gte: now },
+  };
+
+  // 4. Retrieve statistics in parallel
+  const [
+    totalStudents,
+    totalAttendance,
+    attendedRecords,
+    exams,
+    upcomingExams,
+  ] = await Promise.all([
+    Student.countDocuments({
+      _id: { $in: studentIds },
+    }).exec(),
+
+    Attendance.countDocuments(
+      attendanceFilter
+    ).exec(),
+
+    Attendance.countDocuments({
+      ...attendanceFilter,
+      status: {
+        $in: [
+          AttendanceStatus.PRESENT,
+          AttendanceStatus.LATE,
+        ],
+      },
+    }).exec(),
+
+    Exam.find(examFilter)
+      .select('_id')
+      .lean()
+      .exec(),
+
+    Exam.find(upcomingExamFilter)
+      .select(
+        '_id subjectId name examDate totalMarks passingMarks'
+      )
+      .sort({ examDate: 1, _id: 1 })
+      .lean()
+      .exec(),
+  ]);
+
+  const examIds = exams.map(
+    (exam) => exam._id
+  );
+
+  // 5. Retrieve examination result statistics
+  const resultFilter = {
+    examId: { $in: examIds },
+  };
+
+  const [totalResults, passedResults] =
+    await Promise.all([
+      Result.countDocuments(
+        resultFilter
+      ).exec(),
+
+      Result.countDocuments({
+        ...resultFilter,
+        status: ResultStatus.PASS,
+      }).exec(),
+    ]);
+
+  // 6. Return raw dashboard data
+  return {
+    courses,
+    subjects,
+    upcomingExams,
+
+    totalCourses: courses.length,
+    totalSubjects: subjects.length,
+    totalStudents,
+    totalExams: exams.length,
+    scheduledExams: upcomingExams.length,
+    totalResults,
+
+    totalAttendance,
+    attendedRecords,
+    passedResults,
+  };
+},
 };
