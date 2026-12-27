@@ -29,6 +29,8 @@ import RecentActivities from '../components/RecentActivities';
 import QuickActions from '../components/QuickActions';
 import DashboardSkeleton from '../components/DashboardSkeleton';
 
+import { env } from '../../../config/env';
+
 export default function AdminDashboardPage() {
   const user = useAuthStore(
     (state) => state.user
@@ -65,9 +67,11 @@ export default function AdminDashboardPage() {
         }
       />
 
-      <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-        Development dashboard — synthetic data only.
-      </p>
+      {env.IS_DEVELOPMENT && env.ENABLE_MOCK_AUTH && (
+  <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+    Development dashboard — synthetic data only.
+  </p>
+)}
 
       {isLoading ? (
         <DashboardSkeleton />
