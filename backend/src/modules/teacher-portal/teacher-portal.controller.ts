@@ -18,6 +18,15 @@ function send(res: Response, data: unknown) {
   res.status(200).json({ success: true, message: 'Resource retrieved successfully', data });
 }
 export const teacherPortalController = {
+
+  async getDashboard(req: Request, res: Response) {
+  const data = await teacherPortalService.getDashboard(
+    actor(req)
+  );
+
+  send(res, data);
+},
+
   async getProfile(req: Request, res: Response) {
     send(res, await teacherPortalService.getProfile(actor(req)));
   },
