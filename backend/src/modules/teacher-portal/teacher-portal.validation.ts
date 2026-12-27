@@ -1,5 +1,6 @@
 import { courseQuerySchema } from '../courses/course.validation.js';
 import { subjectQuerySchema } from '../subjects/subject.validation.js';
+import { z } from 'zod';
 
 export const teacherCourseQuerySchema = courseQuerySchema.omit({ teacherId: true });
 export const teacherSubjectQuerySchema = subjectQuerySchema;
@@ -11,3 +12,5 @@ export const teacherStudentQuerySchema = studentQuerySchema.extend({
   courseId: enrollmentQuerySchema.shape.courseId,
 });
 export const teacherEnrollmentQuerySchema = enrollmentQuerySchema;
+export const teacherDashboardQuerySchema =
+  z.object({}).strict();
