@@ -1,5 +1,11 @@
 import { env } from '../../../config/env';
 
+import { apiClient } from '../../../lib/axios';
+
+import type {
+  ApiResponse,
+} from '../../../types/api.types';
+
 import type {
   AdminDashboardData,
 } from '../types/dashboard.types';
@@ -8,23 +14,29 @@ export const dashboardService = {
   async getAdminDashboard(
     signal?: AbortSignal
   ): Promise<AdminDashboardData> {
+    signal?.throwIfAborted();
+
+    // Explicit development-only mock mode.
     if (
-      !env.IS_DEVELOPMENT ||
-      !env.ENABLE_MOCK_AUTH
+      env.IS_DEVELOPMENT &&
+      env.ENABLE_MOCK_AUTH
     ) {
-      throw new Error(
-        'Dashboard mock service is disabled.'
+      const { dashboardMock } = await import(
+        '../mocks/dashboard.mock'
       );
+
+      signal?.throwIfAborted();
+
+      return structuredClone(dashboardMock);
     }
 
-    signal?.throwIfAborted();
+    // Real backend API.
+    const response = await apiClient.get<
+      ApiResponse<AdminDashboardData>
+    >('/dashboard', {
+      signal,
+    });
 
-    const { dashboardMock } = await import(
-      '../mocks/dashboard.mock'
-    );
-
-    signal?.throwIfAborted();
-
-    return structuredClone(dashboardMock);
+    return response.data.data;
   },
 };
