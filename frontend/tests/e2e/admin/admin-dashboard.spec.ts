@@ -302,26 +302,90 @@ test.describe('Admin dashboard (development mocks)', () => {
     await expectMetrics(page);
   });
 
-  test('renders zero metrics and empty recent sections without crashing', async ({ adminPage: page }) => {
+  test(
+  'renders zero metrics and empty dashboard sections without crashing',
+  async ({ adminPage: page }) => {
     await replaceDashboardFixture(page, {
-      summary: { totalStudents: 0, totalTeachers: 0, totalCourses: 0, totalSubjects: 0, activeEnrollments: 0, attendanceRate: 0 },
-      monthlyEnrollments: [], studentDistribution: [], examPerformance: [],
-      attendance: { present: 0, absent: 0, late: 0 },
-      recentStudents: [], upcomingExams: [], recentActivities: [],
+      summary: {
+        totalStudents: 0,
+        totalTeachers: 0,
+        totalCourses: 0,
+        totalSubjects: 0,
+        activeEnrollments: 0,
+        attendanceRate: null,
+      },
+
+      monthlyEnrollments: Array.from(
+        { length: 12 },
+        (_, index) => ({
+          month: `2026-${String(index + 1).padStart(2, '0')}`,
+          enrollments: 0,
+        })
+      ),
+
+      studentDistribution: [],
+
+      examPerformance: [],
+
+      attendance: {
+        present: 0,
+        absent: 0,
+        late: 0,
+      },
+
+      recentStudents: [],
+
+      upcomingExams: [],
+
+      recentActivities: [],
     });
+
     await refresh(page).click();
+
     await expectMetrics(page, {
-      'Total Students': '0', 'Total Teachers': '0', 'Total Courses': '0',
-      'Total Subjects': '0', 'Active Enrollments': '0', 'Attendance Rate': '0%',
+      'Total Students': '0',
+      'Total Teachers': '0',
+      'Total Courses': '0',
+      'Total Subjects': '0',
+      'Active Enrollments': '0',
+      'Attendance Rate': 'N/A',
     });
-    for (const name of ['No recent students', 'No upcoming exams', 'No recent activities']) {
-      await expect(heading(page, name)).toBeVisible();
+
+    for (const name of [
+      'No enrollments',
+      'No student distribution',
+      'No attendance records',
+      'No exam results',
+      'No recent students',
+      'No upcoming exams',
+      'No recent activities',
+    ]) {
+      await expect(
+        heading(page, name)
+      ).toBeVisible();
     }
-    await expect(analytics(page)).toBeVisible();
-    await expect(chart(page, 'Monthly Enrollments').locator('.recharts-bar-rectangle')).toHaveCount(0);
-    await expect(chart(page, 'Exam Performance').locator('.recharts-bar-rectangle')).toHaveCount(0);
-    await expect(button(page, 'Add Student')).toBeEnabled();
-  });
+
+    await expect(
+      analytics(page)
+    ).toBeVisible();
+
+    await expect(
+      chart(page, 'Monthly Enrollments')
+        .locator('.recharts-bar-rectangle')
+    ).toHaveCount(0);
+
+    await expect(
+      chart(page, 'Exam Performance')
+        .locator('.recharts-bar-rectangle')
+    ).toHaveCount(0);
+
+    await expect(
+      button(page, 'Add Student')
+    ).toBeEnabled();
+  }
+);
+
+
 });
 
 test('shows initial loading skeleton then displays dashboard data', async ({ page }) => {
