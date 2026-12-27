@@ -48,3 +48,8 @@ export const changePasswordSchema = z.object({
   value => value.currentPassword !== value.newPassword,
   { message: 'New password must differ from current password', path: ['newPassword'] }
 );
+
+export const browserRefreshSchema = z
+  .object({})
+  .strict()
+  .optional();
