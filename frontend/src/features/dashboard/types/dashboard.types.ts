@@ -4,7 +4,7 @@ export interface DashboardSummary {
   totalCourses: number;
   totalSubjects: number;
   activeEnrollments: number;
-  attendanceRate: number;
+  attendanceRate: number | null;
 }
 
 export interface MonthlyEnrollment {
