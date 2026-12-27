@@ -13,6 +13,10 @@ import { teacherPortalService } from
 import type { TeacherResource } from
   '../types/teacher-portal.types';
 
+// ==========================================
+// Teacher Resource Access (Mock Mode)
+// ==========================================
+
 function useTeacherAccess() {
   const user = useAuthStore(
     (state) => state.user
@@ -33,8 +37,24 @@ function useTeacherAccess() {
   };
 }
 
+// ==========================================
+// Teacher Dashboard (Real Backend API)
+// ==========================================
+
 export function useTeacherDashboard() {
-  const { user, enabled } = useTeacherAccess();
+  const user = useAuthStore(
+    (state) => state.user
+  );
+
+  const status = useAuthStore(
+    (state) => state.status
+  );
+
+  const enabled =
+    !env.ENABLE_MOCK_AUTH &&
+    status === 'authenticated' &&
+    user?.role === ROLES.TEACHER &&
+    Boolean(user.id);
 
   return useQuery({
     queryKey: [
@@ -43,12 +63,16 @@ export function useTeacherDashboard() {
       user?.id,
     ],
 
-    queryFn: () =>
-      teacherPortalService.getDashboard(),
+    queryFn: ({ signal }) =>
+      teacherPortalService.getDashboard(signal),
 
     enabled,
   });
 }
+
+// ==========================================
+// Teacher Resources (Existing Mock Mode)
+// ==========================================
 
 export function useTeacherResources(
   resource: TeacherResource
