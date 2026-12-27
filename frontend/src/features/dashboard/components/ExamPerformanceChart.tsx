@@ -20,6 +20,8 @@ import type {
   ExamPerformance,
 } from '../types/dashboard.types';
 
+import { EmptyState } from '../../../components/common/EmptyState';
+
 interface ExamPerformanceChartProps {
   data: ExamPerformance[];
 }
@@ -27,6 +29,28 @@ interface ExamPerformanceChartProps {
 export default function ExamPerformanceChart({
   data,
 }: ExamPerformanceChartProps) {
+
+  if (
+  data.length === 0 ||
+  data.every((item) => item.passed + item.failed === 0)
+) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Exam Performance</CardTitle>
+      </CardHeader>
+
+      <CardContent>
+        <EmptyState
+          title="No exam results"
+          description="Exam performance will appear once results are recorded."
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
+
   return (
     <Card>
       <CardHeader>

@@ -18,6 +18,8 @@ import type {
   StudentDistribution,
 } from '../types/dashboard.types';
 
+import { EmptyState } from '../../../components/common/EmptyState';
+
 const COLORS = [
   '#2563eb',
   '#14b8a6',
@@ -33,6 +35,25 @@ interface StudentDistributionChartProps {
 export default function StudentDistributionChart({
   data,
 }: StudentDistributionChartProps) {
+
+  if (data.length === 0 || data.every((item) => item.value === 0)) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Student Distribution</CardTitle>
+      </CardHeader>
+
+      <CardContent>
+        <EmptyState
+          title="No student distribution"
+          description="No active enrollment records are available."
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
+
   return (
     <Card>
       <CardHeader>

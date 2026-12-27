@@ -22,9 +22,34 @@ interface AttendanceChartProps {
   data: AttendanceOverview;
 }
 
+import { EmptyState } from '../../../components/common/EmptyState';
+
 export default function AttendanceChart({
   data,
 }: AttendanceChartProps) {
+
+
+    const totalAttendance =
+  data.present + data.absent + data.late;
+
+if (totalAttendance === 0) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Attendance Overview</CardTitle>
+      </CardHeader>
+
+      <CardContent>
+        <EmptyState
+          title="No attendance records"
+          description="Attendance information will appear once attendance is recorded."
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
+
   const chartData = [
     {
       name: 'Present',

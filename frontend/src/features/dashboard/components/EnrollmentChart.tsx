@@ -19,6 +19,8 @@ import type {
   MonthlyEnrollment,
 } from '../types/dashboard.types';
 
+import { EmptyState } from '../../../components/common/EmptyState';
+
 interface EnrollmentChartProps {
   data: MonthlyEnrollment[];
 }
@@ -26,6 +28,28 @@ interface EnrollmentChartProps {
 export default function EnrollmentChart({
   data,
 }: EnrollmentChartProps) {
+
+  // Display empty state when no enrollments are available
+  if (
+    data.length === 0 ||
+    data.every((item) => item.enrollments === 0)
+  ) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Monthly Enrollments</CardTitle>
+        </CardHeader>
+
+        <CardContent>
+          <EmptyState
+            title="No enrollments"
+            description="No enrollment records are available for this period."
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
