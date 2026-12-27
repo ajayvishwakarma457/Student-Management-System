@@ -3,7 +3,18 @@ export interface AuthTokens {
   refreshToken: string;
 }
 
-let tokens: AuthTokens | null = null;
+// Browser sessions never contain the HttpOnly refresh credential.
+export interface BrowserAuthTokens {
+  accessToken: string;
+}
+
+export type TokenMode = 'legacy' | 'browser';
+
+type StoredTokens =
+  | ({ mode: 'legacy' } & AuthTokens)
+  | ({ mode: 'browser' } & BrowserAuthTokens);
+
+let tokens: StoredTokens | null = null;
 let sessionRevision = 0;
 let sessionId = 0;
 
@@ -16,7 +27,11 @@ export const tokenService = {
       throw new Error('Invalid authentication tokens.');
     }
 
-    tokens = { ...newTokens };
+    tokens = {
+      mode: 'legacy',
+      accessToken: newTokens.accessToken,
+      refreshToken: newTokens.refreshToken,
+    };
     sessionRevision++;
     sessionId++;
   },
@@ -26,7 +41,7 @@ export const tokenService = {
   },
 
   getRefreshToken(): string | null {
-    return tokens?.refreshToken ?? null;
+    return tokens?.mode === 'legacy' ? tokens.refreshToken : null;
   },
 
   hasTokens(): boolean {
@@ -46,7 +61,7 @@ export const tokenService = {
     expectedRevision: number
   ): boolean {
     if (
-      tokens === null ||
+      tokens?.mode !== 'legacy' ||
       sessionRevision !== expectedRevision
     ) {
       return false;
@@ -59,9 +74,56 @@ export const tokenService = {
       throw new Error('Invalid authentication tokens.');
     }
 
-    tokens = { ...newTokens };
+    tokens = {
+      mode: 'legacy',
+      accessToken: newTokens.accessToken,
+      refreshToken: newTokens.refreshToken,
+    };
     sessionRevision++;
 
+    return true;
+  },
+
+  // Stage 2: browser-only state. Existing callers still use setTokens.
+  getMode(): TokenMode | null {
+    return tokens?.mode ?? null;
+  },
+
+  // Establish a new browser session only if the initiating operation is current.
+  // Caller must coordinate the cookie-changing request before calling this.
+  setBrowserTokens(
+    newTokens: BrowserAuthTokens,
+    expectedRevision: number
+  ): boolean {
+    if (sessionRevision !== expectedRevision) {
+      return false;
+    }
+
+    if (typeof newTokens.accessToken !== 'string' || !newTokens.accessToken.trim()) {
+      throw new Error('Invalid browser authentication tokens.');
+    }
+
+    tokens = { mode: 'browser', accessToken: newTokens.accessToken };
+    sessionRevision++;
+    sessionId++;
+    return true;
+  },
+
+  // Rotate only the access token in the same browser session.
+  replaceBrowserTokens(
+    newTokens: BrowserAuthTokens,
+    expectedRevision: number
+  ): boolean {
+    if (tokens?.mode !== 'browser' || sessionRevision !== expectedRevision) {
+      return false;
+    }
+
+    if (typeof newTokens.accessToken !== 'string' || !newTokens.accessToken.trim()) {
+      throw new Error('Invalid browser authentication tokens.');
+    }
+
+    tokens = { mode: 'browser', accessToken: newTokens.accessToken };
+    sessionRevision++;
     return true;
   },
 

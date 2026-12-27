@@ -4,6 +4,7 @@ import { env } from '../config/env';
 import { tokenService } from './token.service';
 
 import type { AuthTokens } from './token.service';
+import type { BrowserRefreshTokenApiResponse } from '../types/auth-api.types';
 
 // ==========================================
 // Refresh API Response
@@ -98,6 +99,46 @@ function classifyRefreshError(
 }
 
 // ==========================================
+// Browser refresh transport (staged).
+// Call only inside the forthcoming shared cookie-operation coordinator.
+// Does not establish or mutate a session. No bearer or JS refresh token.
+// Existing refresh() remains legacy until the coordinated cutover.
+// ==========================================
+
+async function requestBrowserAccessToken(): Promise<string> {
+  if (env.ENABLE_MOCK_AUTH) {
+    throw new TokenRefreshError(
+      'TEMPORARY_FAILURE',
+      'Token refresh is disabled in mock mode.'
+    );
+  }
+
+  try {
+    const { data: result } =
+      await refreshClient.post<BrowserRefreshTokenApiResponse>(
+        '/auth/browser/refresh',
+        {},
+        { withCredentials: true }
+      );
+
+    if (
+      result?.success !== true ||
+      typeof result.data?.accessToken !== 'string' ||
+      !result.data.accessToken.trim()
+    ) {
+      throw new TokenRefreshError(
+        'INVALID_RESPONSE',
+        'Invalid browser token refresh response.'
+      );
+    }
+
+    return result.data.accessToken;
+  } catch (error: unknown) {
+    throw classifyRefreshError(error);
+  }
+}
+
+// ==========================================
 // Execute Token Refresh
 // ==========================================
 
@@ -175,6 +216,9 @@ async function executeRefresh(
 // ==========================================
 
 export const tokenRefreshService = {
+  // Staged transport only; not wired to the application until coordination.
+  requestBrowserAccessToken,
+
   async beginLogout(sessionId: number): Promise<void | false> {
     if (tokenService.getSessionId() !== sessionId) {
       throw new TokenRefreshError('SESSION_CHANGED', 'Authentication session has changed.');

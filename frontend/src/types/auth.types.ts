@@ -1,5 +1,5 @@
 import type { Role } from '../constants/roles';
-import type { AuthTokens } from '../services/token.service';
+import type { AuthTokens, BrowserAuthTokens } from '../services/token.service';
 
 export interface AuthUser {
   id: string;
@@ -27,3 +27,14 @@ export type SessionEndReason =
   | 'logout'
   | 'expired'
   | null;
+
+// Browser session types staged separately to preserve existing callers.
+export interface BrowserAuthSession {
+  user: AuthUser;
+  tokens: BrowserAuthTokens;
+}
+
+export type BrowserAuthStatus =
+  | AuthStatus
+  | 'restoring'
+  | 'restore-error';
