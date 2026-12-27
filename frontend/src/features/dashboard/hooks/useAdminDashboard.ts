@@ -6,13 +6,15 @@ import { ROLES } from '../../../constants/roles';
 
 import { queryKeys } from '../../../constants/query-keys';
 
-import { env } from '../../../config/env';
-
 import { dashboardService } from '../services/dashboard.service';
 
 export function useAdminDashboard() {
   const user = useAuthStore(
     (state) => state.user
+  );
+
+  const status = useAuthStore(
+    (state) => state.status
   );
 
   return useQuery({
@@ -26,8 +28,8 @@ export function useAdminDashboard() {
       dashboardService.getAdminDashboard(signal),
 
     enabled:
-      env.IS_DEVELOPMENT &&
-      env.ENABLE_MOCK_AUTH &&
+      status === 'authenticated' &&
+      Boolean(user?.id) &&
       user?.role === ROLES.ADMIN,
 
     staleTime: 60 * 1000,
