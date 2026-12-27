@@ -10,6 +10,9 @@ import type { AuthUser } from '../auth/auth.types.js';
 import { getTeacherByUserId, getTeacherCourseIds } from '../../utils/resource-ownership.js';
 import { teacherPortalRepository } from './teacher-portal.repository.js';
 import type { TeacherCourseQuery, TeacherSubjectQuery, TeacherStudentQuery, TeacherEnrollmentQuery } from './teacher-portal.types.js';
+import type {
+  TeacherDashboard,
+} from './teacher-portal.types.js';
 
 async function scopedCourses(user: AuthUser, courseId?: string) {
   const ids = await getTeacherCourseIds(user);
@@ -18,6 +21,20 @@ async function scopedCourses(user: AuthUser, courseId?: string) {
   if (!scoped.length) throw new ScopeDeniedError();
   return scoped;
 }
+
+function calculatePercentage(
+  numerator: number,
+  denominator: number
+): number | null {
+  if (denominator === 0) {
+    return null;
+  }
+
+  return Number(
+    ((numerator / denominator) * 100).toFixed(2)
+  );
+}
+
 
 export const teacherPortalService = {
   getProfile(user: AuthUser) {
@@ -83,4 +100,126 @@ export const teacherPortalService = {
   async updateResult(user: AuthUser, id: string, data: UpdateResultInput, requestId: string | null) {
     return resultService.updateResult(id, data, { actor: user, requestId });
   },
+  async getDashboard(
+  user: AuthUser
+): Promise<TeacherDashboard> {
+  // 1. Resolve authenticated teacher profile
+  const teacher = await getTeacherByUserId(user);
+
+  // 2. Retrieve teacher-specific dashboard data
+  const data =
+    await teacherPortalRepository.getDashboardData(
+      teacher._id,
+      new Date()
+    );
+
+  // 3. Create lookup maps
+  const courseMap = new Map(
+    data.courses.map((course) => [
+      course._id.toString(),
+      course,
+    ])
+  );
+
+  const subjectMap = new Map(
+    data.subjects.map((subject) => [
+      subject._id.toString(),
+      subject,
+    ])
+  );
+
+  // 4. Count subjects per course
+  const subjectCountMap = new Map<string, number>();
+
+  for (const subject of data.subjects) {
+    const courseId = subject.courseId.toString();
+
+    subjectCountMap.set(
+      courseId,
+      (subjectCountMap.get(courseId) ?? 0) + 1
+    );
+  }
+
+  // 5. Format examination dates
+  const dateFormatter = new Intl.DateTimeFormat(
+    'en-IN',
+    {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }
+  );
+
+  // 6. Prepare dashboard response
+  return {
+    teacherId: teacher._id.toString(),
+
+    teacherName:
+      `${teacher.firstName} ${teacher.lastName}`,
+
+    statistics: {
+      totalCourses: data.totalCourses,
+      totalSubjects: data.totalSubjects,
+      totalStudents: data.totalStudents,
+      totalExams: data.totalExams,
+      scheduledExams: data.scheduledExams,
+      totalResults: data.totalResults,
+
+      attendancePercentage: calculatePercentage(
+        data.attendedRecords,
+        data.totalAttendance
+      ),
+
+      passPercentage: calculatePercentage(
+        data.passedResults,
+        data.totalResults
+      ),
+    },
+
+    courses: data.courses.map((course) => ({
+      id: course._id.toString(),
+      name: course.name,
+      course: course.courseCode,
+
+      description: `${
+        subjectCountMap.get(
+          course._id.toString()
+        ) ?? 0
+      } subjects`,
+
+      status: course.status,
+    })),
+
+    upcomingExams: data.upcomingExams.map(
+      (exam) => {
+        const subject = subjectMap.get(
+          exam.subjectId.toString()
+        );
+
+        const course = subject
+          ? courseMap.get(
+              subject.courseId.toString()
+            )
+          : undefined;
+
+        return {
+          id: exam._id.toString(),
+          name: exam.name,
+
+          course:
+            course?.name ?? 'Unavailable course',
+
+          description:
+            `${dateFormatter.format(exam.examDate)} IST`,
+
+          status: 'SCHEDULED',
+        };
+      }
+    ),
+  };
+},
 };
