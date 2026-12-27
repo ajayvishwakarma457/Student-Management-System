@@ -24,6 +24,9 @@ import { examRepository } from
 import { resultRepository } from
   '../../../mocks/result.repository';
 
+import { apiService } from '../../../services/api.service';
+import type { ApiResponse } from '../../../types/api.types';
+
 import type {
   TeacherDashboard,
   TeacherResource,
@@ -291,67 +294,16 @@ function buildRows(
 }
 
 export const teacherPortalService = {
-  async getDashboard(): Promise<TeacherDashboard> {
-    const data = getOwnedResources();
+  async getDashboard(
+    signal?: AbortSignal
+  ): Promise<TeacherDashboard> {
+    const response = await apiService.get<
+      ApiResponse<TeacherDashboard>
+    >('/teacher/dashboard', {
+      signal,
+    });
 
-    const attended = data.attendance.filter(
-      (item) =>
-        item.status === 'PRESENT' ||
-        item.status === 'LATE'
-    ).length;
-
-    const countedAttendance = data.attendance.filter(
-      (item) => item.status !== 'EXCUSED'
-    ).length;
-
-    const passed = data.results.filter(
-      (item) => item.status === 'PASS'
-    ).length;
-
-    const scheduled = data.exams.filter(
-      (item) => item.status === 'SCHEDULED'
-    );
-
-    return {
-      teacherId: data.teacher.id,
-
-      teacherName:
-        `${data.teacher.firstName} ${data.teacher.lastName}`,
-
-      statistics: {
-        totalCourses: data.courses.length,
-        totalSubjects: data.subjects.length,
-        totalStudents: data.students.length,
-        totalExams: data.exams.length,
-        scheduledExams: scheduled.length,
-        totalResults: data.results.length,
-
-        attendancePercentage:
-          countedAttendance > 0
-            ? Number(
-                (
-                  attended / countedAttendance * 100
-                ).toFixed(2)
-              )
-            : null,
-
-        passPercentage:
-          data.results.length > 0
-            ? Number(
-                (
-                  passed / data.results.length * 100
-                ).toFixed(2)
-              )
-            : null,
-      },
-
-      courses: buildRows('courses', data),
-
-      upcomingExams: buildRows('exams', data)
-        .filter(
-          (item) => item.status === 'SCHEDULED'
-        ),
-    };
+    return response.data;
   },
 
   async getResources(
