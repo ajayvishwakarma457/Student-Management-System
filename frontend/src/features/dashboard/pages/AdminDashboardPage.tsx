@@ -128,11 +128,15 @@ export default function AdminDashboardPage() {
             />
 
             <DashboardStatCard
-              title="Attendance Rate"
-              value={`${data.summary.attendanceRate}%`}
-              icon={CalendarCheck}
-              description="Overall recorded attendance"
-            />
+    title="Attendance Rate"
+    value={
+      data.summary.attendanceRate === null
+        ? 'N/A'
+        : `${data.summary.attendanceRate}%`
+    }
+    icon={CalendarCheck}
+    description="Overall recorded attendance"
+  />
           </section>
 
           {/* Dashboard charts */}
