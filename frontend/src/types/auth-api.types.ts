@@ -84,3 +84,23 @@ export interface LogoutAllApiResponse {
   success: boolean;
   message: string;
 }
+
+// ==========================================
+// Browser authentication API (staged migration)
+// Refresh credentials live in an HttpOnly cookie.
+// Legacy types remain until all callers migrate.
+// ==========================================
+
+export interface BrowserAccessTokenApiData {
+  accessToken: string;
+}
+
+export interface BrowserLoginApiData extends BrowserAccessTokenApiData {
+  user: AuthUser;
+}
+
+export type BrowserLoginApiResponse =
+  AuthApiResponse<BrowserLoginApiData>;
+
+export type BrowserRefreshTokenApiResponse =
+  AuthApiResponse<BrowserAccessTokenApiData>;

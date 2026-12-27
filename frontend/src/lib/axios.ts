@@ -41,28 +41,40 @@ interface AuthRequestConfig
 // Public Authentication Endpoints
 // ==========================================
 
+function authPath(url?: string): string | undefined {
+  return url?.split('?')[0].replace(/\/+$/, '');
+}
+
+function isLegacyLogoutEndpoint(url?: string): boolean {
+  return authPath(url) === '/auth/logout';
+}
+
+function isBrowserLogoutEndpoint(url?: string): boolean {
+  return authPath(url) === '/auth/browser/logout';
+}
+
 function isLogoutEndpoint(url?: string): boolean {
-  return url?.split('?')[0].replace(/\/+$/, '') === '/auth/logout';
+  return isLegacyLogoutEndpoint(url) || isBrowserLogoutEndpoint(url);
 }
 
 function isLogoutAllEndpoint(url?: string): boolean {
-  return url?.split('?')[0].replace(/\/+$/, '') === '/auth/logout-all';
+  const path = authPath(url);
+  return path === '/auth/logout-all' || path === '/auth/browser/logout-all';
 }
 
 function isChangePasswordEndpoint(url?: string): boolean {
-  return url?.split('?')[0].replace(/\/+$/, '') === '/auth/change-password';
+  const path = authPath(url);
+  return path === '/auth/change-password' ||
+    path === '/auth/browser/change-password';
 }
 
-function isPublicAuthEndpoint(
-  url?: string
-): boolean {
-  const path = url
-    ?.split('?')[0]
-    .replace(/\/+$/, '');
-
+function isPublicAuthEndpoint(url?: string): boolean {
+  const path = authPath(url);
   return (
     path === '/auth/login' ||
-    path === '/auth/refresh'
+    path === '/auth/refresh' ||
+    path === '/auth/browser/login' ||
+    path === '/auth/browser/refresh'
   );
 }
 
@@ -124,7 +136,7 @@ apiClient.interceptors.request.use(
     }
 
     // A queued logout must never attach another session's credentials.
-    if (isLogoutEndpoint(config.url)) {
+    if (isLegacyLogoutEndpoint(config.url)) {
       const payload = typeof config.data === 'string'
         ? JSON.parse(config.data)
         : config.data;
@@ -145,7 +157,8 @@ apiClient.interceptors.request.use(
 
     if (
       accessToken &&
-      !isPublicAuthEndpoint(config.url)
+      !isPublicAuthEndpoint(config.url) &&
+      !isBrowserLogoutEndpoint(config.url)
     ) {
       config.headers.set(
         'Authorization',

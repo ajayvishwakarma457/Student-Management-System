@@ -9,6 +9,8 @@ import type {
   LoginApiRequest,
   LoginApiResponse,
   LoginApiData,
+  BrowserLoginApiData,
+  BrowserLoginApiResponse,
   CurrentUserApiResponse,
   CurrentUserApiData,
   LogoutApiRequest,
@@ -145,6 +147,102 @@ export const authApiService = {
       throw new Error(
         'Unable to logout all sessions.'
       );
+    }
+
+    return data;
+  },
+
+  // ========================================
+  // Browser API (staged; do not wire into UI
+  // until cookie operations are coordinated)
+  // ========================================
+
+  async browserLogin(
+    payload: LoginApiRequest
+  ): Promise<BrowserLoginApiData> {
+    const { data } =
+      await apiClient.post<BrowserLoginApiResponse>(
+        '/auth/browser/login',
+        payload,
+        { withCredentials: true }
+      );
+
+    if (
+      data?.success !== true ||
+      typeof data.data?.accessToken !== 'string' ||
+      !data.data.accessToken.trim()
+    ) {
+      throw new Error('Invalid browser login response.');
+    }
+
+    return {
+      accessToken: data.data.accessToken,
+      user: parseAuthUser(data.data.user),
+    };
+  },
+
+  async browserLogout(
+    expectedSessionId: number
+  ): Promise<LogoutApiResponse> {
+    const config: SessionBoundRequestConfig = {
+      withCredentials: true,
+      _expectedSessionId: expectedSessionId,
+    };
+
+    const { data } =
+      await apiClient.post<LogoutApiResponse>(
+        '/auth/browser/logout',
+        {},
+        config
+      );
+
+    if (data?.success !== true) {
+      throw new Error('Unable to logout.');
+    }
+
+    return data;
+  },
+
+  async browserChangePassword(
+    payload: ChangePasswordApiRequest,
+    expectedSessionId: number
+  ): Promise<ChangePasswordApiResponse> {
+    const config: SessionBoundRequestConfig = {
+      withCredentials: true,
+      _expectedSessionId: expectedSessionId,
+    };
+
+    const { data } =
+      await apiClient.post<ChangePasswordApiResponse>(
+        '/auth/browser/change-password',
+        payload,
+        config
+      );
+
+    if (data?.success !== true) {
+      throw new Error('Unable to change password.');
+    }
+
+    return data;
+  },
+
+  async browserLogoutAll(
+    expectedSessionId: number
+  ): Promise<LogoutAllApiResponse> {
+    const config: SessionBoundRequestConfig = {
+      withCredentials: true,
+      _expectedSessionId: expectedSessionId,
+    };
+
+    const { data } =
+      await apiClient.post<LogoutAllApiResponse>(
+        '/auth/browser/logout-all',
+        undefined,
+        config
+      );
+
+    if (data?.success !== true) {
+      throw new Error('Unable to logout all sessions.');
     }
 
     return data;
