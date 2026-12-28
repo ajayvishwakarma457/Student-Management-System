@@ -27,7 +27,6 @@ vi.mock('../../src/services/api.service', () => ({
   apiService: { get: mocks.get },
 }));
 import StudentDashboardPage from '../../src/features/student-portal/pages/StudentDashboardPage';
-import StudentCoursesPage from '../../src/features/student-portal/pages/StudentCoursesPage';
 import StudentAttendancePage from '../../src/features/student-portal/pages/StudentAttendancePage';
 import StudentExamsPage from '../../src/features/student-portal/pages/StudentExamsPage';
 import StudentResultsPage from '../../src/features/student-portal/pages/StudentResultsPage';
@@ -84,7 +83,6 @@ function result(id: string, examId: string, overrides: Partial<Result> = {}) {
 
 describe('Student portal UI and service', () => {
     it.each([
-        [StudentCoursesPage, 'My Courses'],
         [StudentAttendancePage, 'My Attendance'],
         [StudentExamsPage, 'My Examinations'],
         [StudentProfilePage, 'My Profile'],
@@ -95,12 +93,6 @@ describe('Student portal UI and service', () => {
     it('renders results controls', async () => {
         renderWithProviders(<StudentResultsPage />);
         expect(await screen.findByRole('button', { name: 'My Report Card' })).toBeInTheDocument();
-    });
-    it('shows only enrolled courses in the UI', async () => {
-        renderWithProviders(<StudentCoursesPage />);
-        expect(await screen.findByText('Computer Science')).toBeInTheDocument();
-        expect(screen.getByText('Web Development')).toBeInTheDocument();
-        expect(screen.queryByText('Mathematics')).not.toBeInTheDocument();
     });
     it('returns only own enrollment rows', async () => {
         expect((await service.getResources('courses')).map(x => x.id)).toEqual(['EN001', 'EN002']);
@@ -247,8 +239,8 @@ describe('Student dashboard API integration', () => {
   });
 
   it('does not automatically load legacy resources in real mode', async () => {
-    renderWithProviders(<StudentCoursesPage />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load courses');
+    renderWithProviders(<StudentAttendancePage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load attendance');
     expect(mocks.get).not.toHaveBeenCalled();
     expect(screen.queryByText('Computer Science')).not.toBeInTheDocument();
   });
