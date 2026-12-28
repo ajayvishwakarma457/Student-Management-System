@@ -97,3 +97,76 @@ export interface StudentCoursesQueryParams {
 
   sortOrder?: 'asc' | 'desc';
 }
+
+
+export type StudentAttendanceStatus =
+  | 'PRESENT'
+  | 'ABSENT'
+  | 'LATE';
+
+export interface StudentAttendanceStudent {
+  _id: string;
+  studentCode: string;
+  firstName: string;
+  lastName: string;
+  status: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface StudentAttendanceTeacher {
+  _id: string;
+  teacherCode: string;
+  firstName: string;
+  lastName: string;
+}
+
+export interface StudentAttendanceCourse {
+  _id: string;
+  courseCode: string;
+  name: string;
+  teacherId: StudentAttendanceTeacher | null;
+  status: AcademicStatus;
+}
+
+export interface StudentAttendanceSubject {
+  _id: string;
+  subjectCode: string;
+  name: string;
+  courseId: StudentAttendanceCourse | null;
+  credits: number;
+}
+
+export interface StudentAttendanceRecord {
+  _id: string;
+  studentId: StudentAttendanceStudent | null;
+  subjectId: StudentAttendanceSubject | null;
+  date: string;
+  status: StudentAttendanceStatus;
+  remarks?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentAttendancePagination
+  extends PaginationMeta {
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface StudentAttendanceData {
+  attendance: StudentAttendanceRecord[];
+  pagination: StudentAttendancePagination;
+}
+
+export type StudentAttendanceResponse =
+  ApiResponse<StudentAttendanceData>;
+
+export interface StudentAttendanceQueryParams {
+  page?: number;
+  limit?: number;
+  subjectId?: string;
+  status?: StudentAttendanceStatus;
+  fromDate?: string;
+  toDate?: string;
+  sortBy?: 'date' | 'status' | 'createdAt' | 'updatedAt';
+  sortOrder?: 'asc' | 'desc';
+}
