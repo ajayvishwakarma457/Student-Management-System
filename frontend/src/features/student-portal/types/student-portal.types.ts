@@ -170,3 +170,45 @@ export interface StudentAttendanceQueryParams {
   sortBy?: 'date' | 'status' | 'createdAt' | 'updatedAt';
   sortOrder?: 'asc' | 'desc';
 }
+
+
+export interface StudentExam {
+  _id: string;
+  subjectId: string;
+  name: string;
+  examDate: string;
+  totalMarks: number;
+  passingMarks: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentExamPagination extends PaginationMeta {
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface StudentExamsData {
+  exams: StudentExam[];
+  pagination: StudentExamPagination;
+}
+
+export type StudentExamsResponse =
+  ApiResponse<StudentExamsData>;
+
+export interface StudentExamsQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  subjectId?: string;
+  fromDate?: string;
+  toDate?: string;
+  sortBy?:
+    | 'name'
+    | 'examDate'
+    | 'totalMarks'
+    | 'passingMarks'
+    | 'createdAt'
+    | 'updatedAt';
+  sortOrder?: 'asc' | 'desc';
+}

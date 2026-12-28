@@ -31,6 +31,9 @@ import type {
   StudentCoursesData,
   StudentCoursesResponse,
   StudentCoursesQueryParams,
+  StudentExamsData,
+StudentExamsResponse,
+StudentExamsQueryParams,
 } from '../types/student-portal.types';
 
 import type {
@@ -319,6 +322,18 @@ async getAttendance(
       '/student/attendance',
       { params, signal }
     );
+
+  return response.data;
+},
+
+async getExams(
+  params: StudentExamsQueryParams = {},
+  signal?: AbortSignal
+): Promise<StudentExamsData> {
+  const response = await apiService.get<StudentExamsResponse>(
+    '/student/exams',
+    { params, signal }
+  );
 
   return response.data;
 },
