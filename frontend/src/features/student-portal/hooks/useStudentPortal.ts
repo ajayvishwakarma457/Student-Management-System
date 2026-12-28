@@ -34,7 +34,19 @@ function useStudentAccess() {
 }
 
 export function useStudentDashboard() {
-  const { user, enabled } = useStudentAccess();
+  const user = useAuthStore(
+    (state) => state.user
+  );
+
+  const status = useAuthStore(
+    (state) => state.status
+  );
+
+  const enabled =
+    !env.ENABLE_MOCK_AUTH &&
+    status === 'authenticated' &&
+    user?.role === ROLES.STUDENT &&
+    Boolean(user.id);
 
   return useQuery({
     queryKey: [
@@ -43,8 +55,8 @@ export function useStudentDashboard() {
       user?.id,
     ],
 
-    queryFn: () =>
-      studentPortalService.getDashboard(),
+    queryFn: ({ signal }) =>
+      studentPortalService.getDashboard(signal),
 
     enabled,
   });
