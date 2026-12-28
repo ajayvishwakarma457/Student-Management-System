@@ -14,6 +14,7 @@ import type {
   StudentResource,
   StudentCoursesQueryParams,
   StudentAttendanceQueryParams,
+  StudentExamsQueryParams,
 } from '../types/student-portal.types';
 
 
@@ -132,6 +133,33 @@ export function useStudentAttendance(
 
     staleTime: 30_000,
 
+    placeholderData: undefined,
+  });
+}
+
+export function useStudentExams(
+  params: StudentExamsQueryParams = {}
+) {
+  const user = useAuthStore((state) => state.user);
+  const status = useAuthStore((state) => state.status);
+
+  const enabled =
+    !env.ENABLE_MOCK_AUTH &&
+    status === 'authenticated' &&
+    user?.role === ROLES.STUDENT &&
+    Boolean(user.id);
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      'exams',
+      user?.id,
+      params,
+    ],
+    queryFn: ({ signal }) =>
+      studentPortalService.getExams(params, signal),
+    enabled,
+    staleTime: 30_000,
     placeholderData: undefined,
   });
 }
