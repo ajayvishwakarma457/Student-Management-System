@@ -3,6 +3,8 @@ import { ROLES } from '../../../constants/roles';
 import { useAuthStore } from '../../../stores';
 import { ApiError } from '../../../utils/api-error';
 
+
+
 import { studentRepository } from
   '../../../mocks/student.repository';
 
@@ -26,6 +28,9 @@ import type {
   StudentResource,
   StudentResourceRow,
   StudentPortalProfile,
+  StudentCoursesData,
+  StudentCoursesResponse,
+  StudentCoursesQueryParams,
 } from '../types/student-portal.types';
 
 import type {
@@ -36,6 +41,8 @@ import type {
 import { apiService } from '../../../services/api.service';
 
 import type { ApiResponse } from '../../../types/api.types';
+
+
 
 // Development-only identity mapping.
 const MOCK_STUDENT_IDENTITIES: Record<string, string> = {
@@ -277,6 +284,22 @@ export const studentPortalService = {
   >('/student/dashboard', {
     signal,
   });
+
+  return response.data;
+},
+
+async getCourses(
+  params: StudentCoursesQueryParams = {},
+  signal?: AbortSignal
+): Promise<StudentCoursesData> {
+  const response =
+    await apiService.get<StudentCoursesResponse>(
+      '/student/courses',
+      {
+        params,
+        signal,
+      }
+    );
 
   return response.data;
 },
