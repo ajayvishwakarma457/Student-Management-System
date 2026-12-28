@@ -1,3 +1,14 @@
+
+import type {
+  ApiResponse,
+  PaginationMeta,
+} from '../../../types/api.types';
+
+import type {
+  AcademicStatus,
+} from '../../academic/types/academic.types';
+
+
 export type StudentResource =
   | 'courses'
   | 'attendance'
@@ -43,4 +54,46 @@ export interface StudentDashboard {
     name: string;
     percentage: number;
   }[];
+}
+
+
+export interface StudentCourse {
+  _id: string;
+  courseCode: string;
+  name: string;
+  description?: string;
+  teacherId: string;
+  durationInMonths: number;
+  status: AcademicStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentCoursePagination
+  extends PaginationMeta {
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface StudentCoursesData {
+  courses: StudentCourse[];
+  pagination: StudentCoursePagination;
+}
+
+export type StudentCoursesResponse =
+  ApiResponse<StudentCoursesData>;
+
+export interface StudentCoursesQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: AcademicStatus;
+
+  sortBy?:
+    | 'name'
+    | 'courseCode'
+    | 'durationInMonths'
+    | 'createdAt';
+
+  sortOrder?: 'asc' | 'desc';
 }
