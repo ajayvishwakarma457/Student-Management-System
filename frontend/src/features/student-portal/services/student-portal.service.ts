@@ -42,6 +42,12 @@ import { apiService } from '../../../services/api.service';
 
 import type { ApiResponse } from '../../../types/api.types';
 
+import type {
+  StudentAttendanceData,
+  StudentAttendanceResponse,
+  StudentAttendanceQueryParams,
+} from '../types/student-portal.types';
+
 
 
 // Development-only identity mapping.
@@ -276,17 +282,17 @@ function buildRows(
 }
 
 export const studentPortalService = {
-  async getDashboard(
-  signal?: AbortSignal
-): Promise<StudentDashboard> {
-  const response = await apiService.get<
-    ApiResponse<StudentDashboard>
-  >('/student/dashboard', {
-    signal,
-  });
+    async getDashboard(
+    signal?: AbortSignal
+  ): Promise<StudentDashboard> {
+    const response = await apiService.get<
+      ApiResponse<StudentDashboard>
+    >('/student/dashboard', {
+      signal,
+    });
 
-  return response.data;
-},
+    return response.data;
+  },
 
 async getCourses(
   params: StudentCoursesQueryParams = {},
@@ -299,6 +305,19 @@ async getCourses(
         params,
         signal,
       }
+    );
+
+  return response.data;
+},
+
+async getAttendance(
+  params: StudentAttendanceQueryParams = {},
+  signal?: AbortSignal
+): Promise<StudentAttendanceData> {
+  const response =
+    await apiService.get<StudentAttendanceResponse>(
+      '/student/attendance',
+      { params, signal }
     );
 
   return response.data;
