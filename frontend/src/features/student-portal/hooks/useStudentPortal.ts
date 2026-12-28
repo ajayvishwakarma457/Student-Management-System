@@ -13,7 +13,9 @@ import { studentPortalService } from
 import type {
   StudentResource,
   StudentCoursesQueryParams,
+  StudentAttendanceQueryParams,
 } from '../types/student-portal.types';
+
 
 function useStudentAccess() {
   const user = useAuthStore(
@@ -94,6 +96,37 @@ export function useStudentCourses(
         params,
         signal
       ),
+
+    enabled,
+
+    staleTime: 30_000,
+
+    placeholderData: undefined,
+  });
+}
+
+export function useStudentAttendance(
+  params: StudentAttendanceQueryParams = {}
+) {
+  const user = useAuthStore((state) => state.user);
+  const status = useAuthStore((state) => state.status);
+
+  const enabled =
+    !env.ENABLE_MOCK_AUTH &&
+    status === 'authenticated' &&
+    user?.role === ROLES.STUDENT &&
+    Boolean(user.id);
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      'attendance',
+      user?.id,
+      params,
+    ],
+
+    queryFn: ({ signal }) =>
+      studentPortalService.getAttendance(params, signal),
 
     enabled,
 
