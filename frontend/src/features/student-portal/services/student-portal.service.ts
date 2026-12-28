@@ -33,6 +33,10 @@ import type {
   ReportCardItem,
 } from '../../results/types/result.types';
 
+import { apiService } from '../../../services/api.service';
+
+import type { ApiResponse } from '../../../types/api.types';
+
 // Development-only identity mapping.
 const MOCK_STUDENT_IDENTITIES: Record<string, string> = {
   'mock-student-001': 'ST001',
@@ -265,90 +269,17 @@ function buildRows(
 }
 
 export const studentPortalService = {
-  async getDashboard(): Promise<StudentDashboard> {
-    const data = getOwnedResources();
+  async getDashboard(
+  signal?: AbortSignal
+): Promise<StudentDashboard> {
+  const response = await apiService.get<
+    ApiResponse<StudentDashboard>
+  >('/student/dashboard', {
+    signal,
+  });
 
-    const attended = data.attendance.filter(
-      (item) =>
-        item.status === 'PRESENT' ||
-        item.status === 'LATE'
-    ).length;
-
-    const countedAttendance =
-      data.attendance.filter(
-        (item) => item.status !== 'EXCUSED'
-      ).length;
-
-    const totalMarks = data.results.reduce(
-      (sum, item) => sum + item.totalMarks,
-      0
-    );
-
-    const marksObtained = data.results.reduce(
-      (sum, item) => sum + item.marksObtained,
-      0
-    );
-
-    return {
-      studentId: data.student.id,
-
-      studentName:
-        `${data.student.firstName} ${data.student.lastName}`,
-
-      statistics: {
-        totalCourses: data.courses.length,
-
-        totalSubjects: data.subjects.length,
-
-        totalAttendance: data.attendance.length,
-
-        attendancePercentage:
-          countedAttendance > 0
-            ? Number(
-                (
-                  attended / countedAttendance * 100
-                ).toFixed(2)
-              )
-            : null,
-
-        upcomingExams: data.exams.filter(
-          (item) => item.status === 'SCHEDULED'
-        ).length,
-
-        totalResults: data.results.length,
-
-        passedExams: data.results.filter(
-          (item) => item.status === 'PASS'
-        ).length,
-
-        failedExams: data.results.filter(
-          (item) => item.status === 'FAIL'
-        ).length,
-
-        overallPercentage:
-          totalMarks > 0
-            ? Number(
-                (
-                  marksObtained / totalMarks * 100
-                ).toFixed(2)
-              )
-            : null,
-      },
-
-      courses: buildRows('courses', data),
-
-      exams: buildRows('exams', data).filter(
-        (item) => item.status === 'SCHEDULED'
-      ),
-
-      performance: data.results.map(
-        (result, index) => ({
-          name: `Exam ${index + 1}`,
-          percentage: result.percentage,
-        })
-      ),
-    };
-  },
+  return response.data;
+},
 
   async getResources(
     resource: StudentResource
