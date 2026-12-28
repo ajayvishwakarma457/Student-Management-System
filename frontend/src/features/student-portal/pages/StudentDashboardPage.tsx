@@ -110,9 +110,7 @@ export default function StudentDashboardPage() {
         description="View your academic progress."
       />
 
-      <p className="text-sm text-muted">
-        Development preview — synthetic data only.
-      </p>
+      
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((item) => {
