@@ -7,6 +7,8 @@ import { ApiError } from '../utils/api-error.js';
 
 import { studentPortalController } from '../modules/student-portal/student-portal.controller.js';
 
+
+
 const router = Router();
 
 router.use(authenticate);
@@ -25,6 +27,11 @@ router.get('/me', (req, res) => {
     data: req.user,
   });
 });
+
+router.get(
+  '/dashboard',
+  studentPortalController.getDashboard
+);
 
 router.get('/profile', studentPortalController.getProfile);
 router.get('/student-profile', studentPortalController.getDetailedProfile);

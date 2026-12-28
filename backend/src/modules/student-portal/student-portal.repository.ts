@@ -120,4 +120,20 @@ export const studentPortalRepository = {
       summary: { ...report.summary, totalSubjects, totalExams: report.results.length },
     };
   },
+  async findDashboardExamSubjects(
+  subjectIds: Types.ObjectId[]
+) {
+  if (subjectIds.length === 0) {
+    return [];
+  }
+
+  return Subject.find({
+    _id: {
+      $in: subjectIds,
+    },
+  })
+    .select('_id name')
+    .lean()
+    .exec();
+},
 };

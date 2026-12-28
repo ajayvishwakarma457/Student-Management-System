@@ -6,6 +6,9 @@ import type { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error.js';
 import { studentPortalService } from './student-portal.service.js';
 import { studentProfileQuerySchema } from './student-portal.validation.js';
+import {
+  studentDashboardQuerySchema,
+} from './student-portal.validation.js';
 
 function actor(req: Request) {
   if (!req.user) throw new ApiError(401, 'Authentication required');
@@ -60,4 +63,19 @@ export const studentPortalController = {
   async getReportCard(req: Request, res: Response) {
     send(res, await studentPortalService.getReportCard(actor(req), studentReportCardQuerySchema.parse(req.query)));
   },
+  async getDashboard(
+  req: Request,
+  res: Response
+) {
+  studentDashboardQuerySchema.parse(
+    req.query
+  );
+
+  const dashboard =
+    await studentPortalService.getDashboard(
+      actor(req)
+    );
+
+  send(res, dashboard);
+},
 };

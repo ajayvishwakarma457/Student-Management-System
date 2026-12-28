@@ -26,3 +26,50 @@ export type StudentUpcomingExamQuery = z.infer<typeof studentUpcomingExamQuerySc
 import type { studentResultQuerySchema, studentReportCardQuerySchema } from './student-portal.validation.js';
 export type StudentResultQuery = z.infer<typeof studentResultQuerySchema>;
 export type StudentReportCardQuery = z.infer<typeof studentReportCardQuerySchema>;
+
+export interface StudentDashboardResourceRow {
+  id: string;
+  name: string;
+  description: string;
+  details: string;
+  status: string;
+}
+
+export interface StudentDashboardStatistics {
+  totalCourses: number;
+  totalSubjects: number;
+  totalAttendance: number;
+  attendancePercentage: number | null;
+  upcomingExams: number;
+  totalResults: number;
+  passedExams: number;
+  failedExams: number;
+  overallPercentage: number | null;
+}
+
+export interface StudentDashboardPerformance {
+  name: string;
+  percentage: number;
+}
+
+export interface StudentDashboardResultRow {
+  obtainedMarks: number;
+
+  exam: {
+    name: string;
+    totalMarks: number;
+  };
+}
+
+export interface StudentDashboard {
+  studentId: string;
+  studentName: string;
+
+  statistics: StudentDashboardStatistics;
+
+  courses: StudentDashboardResourceRow[];
+
+  exams: StudentDashboardResourceRow[];
+
+  performance: StudentDashboardPerformance[];
+}

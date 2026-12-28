@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 export const studentProfileQuerySchema = z.strictObject({});
 
+export const studentDashboardQuerySchema =
+  z.strictObject({});
+
 import { courseQuerySchema } from '../courses/course.validation.js';
 import { subjectQuerySchema } from '../subjects/subject.validation.js';
 import { enrollmentQuerySchema } from '../enrollments/enrollment.validation.js';
