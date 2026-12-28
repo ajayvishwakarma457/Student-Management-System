@@ -10,8 +10,10 @@ import { queryKeys } from
 import { studentPortalService } from
   '../services/student-portal.service';
 
-import type { StudentResource } from
-  '../types/student-portal.types';
+import type {
+  StudentResource,
+  StudentCoursesQueryParams,
+} from '../types/student-portal.types';
 
 function useStudentAccess() {
   const user = useAuthStore(
@@ -59,6 +61,45 @@ export function useStudentDashboard() {
       studentPortalService.getDashboard(signal),
 
     enabled,
+  });
+}
+
+export function useStudentCourses(
+  params: StudentCoursesQueryParams = {}
+) {
+  const user = useAuthStore(
+    (state) => state.user
+  );
+
+  const status = useAuthStore(
+    (state) => state.status
+  );
+
+  const enabled =
+    !env.ENABLE_MOCK_AUTH &&
+    status === 'authenticated' &&
+    user?.role === ROLES.STUDENT &&
+    Boolean(user.id);
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      'courses',
+      user?.id,
+      params,
+    ],
+
+    queryFn: ({ signal }) =>
+      studentPortalService.getCourses(
+        params,
+        signal
+      ),
+
+    enabled,
+
+    staleTime: 30_000,
+
+    placeholderData: undefined,
   });
 }
 
