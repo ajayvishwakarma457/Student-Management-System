@@ -15,6 +15,8 @@ import type {
   StudentCoursesQueryParams,
   StudentAttendanceQueryParams,
   StudentExamsQueryParams,
+  StudentResultsQueryParams,
+StudentReportCardQueryParams,
 } from '../types/student-portal.types';
 
 
@@ -214,5 +216,83 @@ export function useStudentReportCard() {
       studentPortalService.getReportCard(),
 
     enabled,
+  });
+}
+
+export function useStudentResults(
+  params: StudentResultsQueryParams = {}
+) {
+  const user = useAuthStore(
+    (state) => state.user
+  );
+
+  const status = useAuthStore(
+    (state) => state.status
+  );
+
+  const enabled =
+    !env.ENABLE_MOCK_AUTH &&
+    status === 'authenticated' &&
+    user?.role === ROLES.STUDENT &&
+    Boolean(user.id);
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      'results',
+      user?.id,
+      params,
+    ],
+
+    queryFn: ({ signal }) =>
+      studentPortalService.getResults(
+        params,
+        signal
+      ),
+
+    enabled,
+
+    staleTime: 30_000,
+
+    placeholderData: undefined,
+  });
+}
+
+export function useStudentReportCardData(
+  params: StudentReportCardQueryParams = {}
+) {
+  const user = useAuthStore(
+    (state) => state.user
+  );
+
+  const status = useAuthStore(
+    (state) => state.status
+  );
+
+  const enabled =
+    !env.ENABLE_MOCK_AUTH &&
+    status === 'authenticated' &&
+    user?.role === ROLES.STUDENT &&
+    Boolean(user.id);
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      'report-card',
+      user?.id,
+      params,
+    ],
+
+    queryFn: ({ signal }) =>
+      studentPortalService.getReportCardData(
+        params,
+        signal
+      ),
+
+    enabled,
+
+    staleTime: 30_000,
+
+    placeholderData: undefined,
   });
 }
