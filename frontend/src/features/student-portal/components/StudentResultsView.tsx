@@ -219,10 +219,12 @@ export default function StudentResultsView() {
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 
-            <label className="space-y-1 text-sm">
+            <label htmlFor="student-result-grade" className="space-y-1 text-sm">
               <span>Grade</span>
 
               <Select
+                id="student-result-grade"
+                name="grade"
                 value={filters.grade}
                 options={[
                   { value: 'ALL', label: 'All Grades' },
@@ -242,10 +244,12 @@ export default function StudentResultsView() {
               />
             </label>
 
-            <label className="space-y-1 text-sm">
+            <label htmlFor="student-result-status" className="space-y-1 text-sm">
               <span>Status</span>
 
               <Select
+                id="student-result-status"
+                name="status"
                 value={filters.status}
                 options={[
                   { value: 'ALL', label: 'All Statuses' },
@@ -261,10 +265,12 @@ export default function StudentResultsView() {
               />
             </label>
 
-            <label className="space-y-1 text-sm">
+            <label htmlFor="student-result-sort-by" className="space-y-1 text-sm">
               <span>Sort by</span>
 
               <Select
+                id="student-result-sort-by"
+                name="sortBy"
                 value={filters.sortBy}
                 options={[
                   {
@@ -285,10 +291,12 @@ export default function StudentResultsView() {
               />
             </label>
 
-            <label className="space-y-1 text-sm">
+            <label htmlFor="student-result-sort-order" className="space-y-1 text-sm">
               <span>Sort order</span>
 
               <Select
+                id="student-result-sort-order"
+                name="sortOrder"
                 value={filters.sortOrder}
                 options={[
                   {

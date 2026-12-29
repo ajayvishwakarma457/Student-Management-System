@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 import {
   ChevronLeft,
   ChevronRight,
@@ -21,6 +23,8 @@ export function Pagination({
   onPageChange,
   onLimitChange,
 }: PaginationProps) {
+  const pageSizeId = useId();
+
   const totalPages = Math.max(
     1,
     Math.ceil(total / limit)
@@ -51,6 +55,8 @@ export function Pagination({
 
       <div className="flex flex-wrap items-center gap-2">
         <Select
+          id={pageSizeId}
+          name="rowsPerPage"
           aria-label="Rows per page"
           value={String(limit)}
           onChange={(event) =>
