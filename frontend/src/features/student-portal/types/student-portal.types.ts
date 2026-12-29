@@ -212,3 +212,170 @@ export interface StudentExamsQueryParams {
     | 'updatedAt';
   sortOrder?: 'asc' | 'desc';
 }
+
+
+// ============================================
+// Student Results
+// ============================================
+
+export type StudentResultGrade =
+  | 'A+'
+  | 'A'
+  | 'B'
+  | 'C'
+  | 'D'
+  | 'F';
+
+export type StudentResultStatus = 'PASS' | 'FAIL';
+
+export interface StudentResultStudent {
+  _id: string;
+  studentCode: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  status: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface StudentResultTeacher {
+  _id: string;
+  teacherCode: string;
+  firstName: string;
+  lastName: string;
+}
+
+export interface StudentResultCourse {
+  _id: string;
+  courseCode: string;
+  name: string;
+  teacherId: StudentResultTeacher | null;
+}
+
+export interface StudentResultSubject {
+  _id: string;
+  subjectCode: string;
+  name: string;
+  credits: number;
+  courseId: StudentResultCourse | null;
+}
+
+export interface StudentResultExam {
+  _id: string;
+  name: string;
+  examDate: string;
+  totalMarks: number;
+  passingMarks: number;
+  subjectId: StudentResultSubject | null;
+}
+
+export interface StudentResult {
+  _id: string;
+  studentId: StudentResultStudent | null;
+  examId: StudentResultExam | null;
+  obtainedMarks: number;
+  grade: StudentResultGrade;
+  status: StudentResultStatus;
+  remarks?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentResultPagination
+  extends PaginationMeta {
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface StudentResultsData {
+  results: StudentResult[];
+  pagination: StudentResultPagination;
+}
+
+export type StudentResultsResponse =
+  ApiResponse<StudentResultsData>;
+
+export interface StudentResultsQueryParams {
+  page?: number;
+  limit?: number;
+  examId?: string;
+  grade?: StudentResultGrade;
+  status?: StudentResultStatus;
+  sortBy?:
+    | 'obtainedMarks'
+    | 'grade'
+    | 'status'
+    | 'createdAt'
+    | 'updatedAt';
+  sortOrder?: 'asc' | 'desc';
+}
+
+
+// ============================================
+// Student Report Card
+// ============================================
+
+export interface StudentReportCardStudent {
+  _id: string;
+  studentCode: string;
+  firstName: string;
+  lastName: string;
+  status: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface StudentReportCardExam {
+  _id: string;
+  name: string;
+  examDate: string;
+  totalMarks: number;
+  passingMarks: number;
+}
+
+export interface StudentReportCardSubject {
+  _id: string;
+  subjectCode: string;
+  name: string;
+  credits: number;
+  courseId: string;
+}
+
+export interface StudentReportCardRecord {
+  _id: string;
+  studentId: string;
+  examId: string;
+  obtainedMarks: number;
+  grade: StudentResultGrade;
+  status: StudentResultStatus;
+  remarks?: string;
+  createdAt: string;
+  updatedAt: string;
+  exam: StudentReportCardExam;
+  subject: StudentReportCardSubject;
+}
+
+export interface StudentReportCardSummary {
+  totalSubjects: number;
+  totalMarks: number;
+  obtainedMarks: number;
+  percentage: number | null;
+  passed: number;
+  failed: number;
+  totalExams: number;
+}
+
+export interface StudentReportCardData {
+  student: StudentReportCardStudent;
+
+  reportCard: {
+    studentId: string;
+    results: StudentReportCardRecord[];
+    summary: StudentReportCardSummary;
+  };
+}
+
+export type StudentReportCardResponse =
+  ApiResponse<StudentReportCardData>;
+
+export interface StudentReportCardQueryParams {
+  courseId?: string;
+  subjectId?: string;
+}

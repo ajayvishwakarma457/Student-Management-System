@@ -34,6 +34,12 @@ import type {
   StudentExamsData,
 StudentExamsResponse,
 StudentExamsQueryParams,
+StudentResultsData,
+StudentResultsResponse,
+StudentResultsQueryParams,
+StudentReportCardData,
+StudentReportCardResponse,
+StudentReportCardQueryParams,
 } from '../types/student-portal.types';
 
 import type {
@@ -334,6 +340,38 @@ async getExams(
     '/student/exams',
     { params, signal }
   );
+
+  return response.data;
+},
+
+async getResults(
+  params: StudentResultsQueryParams = {},
+  signal?: AbortSignal
+): Promise<StudentResultsData> {
+  const response =
+    await apiService.get<StudentResultsResponse>(
+      '/student/results',
+      {
+        params,
+        signal,
+      }
+    );
+
+  return response.data;
+},
+
+async getReportCardData(
+  params: StudentReportCardQueryParams = {},
+  signal?: AbortSignal
+): Promise<StudentReportCardData> {
+  const response =
+    await apiService.get<StudentReportCardResponse>(
+      '/student/report-card',
+      {
+        params,
+        signal,
+      }
+    );
 
   return response.data;
 },
