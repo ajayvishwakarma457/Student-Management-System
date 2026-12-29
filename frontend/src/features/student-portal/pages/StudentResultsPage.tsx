@@ -14,8 +14,11 @@ import PageLoader from
 import { ErrorState } from
   '../../../components/common/ErrorState';
 
-import StudentResourcePage from
-  '../components/StudentResourcePage';
+// import StudentResourcePage from
+//   '../components/StudentResourcePage';
+
+import StudentResultsView from
+  '../components/StudentResultsView';
 
 import ReportCard from
   '../../results/components/ReportCard';
@@ -82,14 +85,10 @@ export default function StudentResultsPage() {
       </div>
 
       {mode === 'results' ? (
-        <StudentResourcePage
-          resource="results"
-          title="My Results"
-          description="View your examination results."
-        />
-      ) : (
-        <StudentReportCardView />
-      )}
+  <StudentResultsView />
+) : (
+  <StudentReportCardView />
+)}
     </div>
   );
 }
