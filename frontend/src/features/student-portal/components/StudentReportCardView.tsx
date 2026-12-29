@@ -187,6 +187,7 @@ export default function StudentReportCardView() {
   ];
 
   const chartData = results.map(result => ({
+    id: result._id,
     name: result.exam.name,
 
     percentage: calculatePercentage(
@@ -196,12 +197,12 @@ export default function StudentReportCardView() {
   }));
 
   return (
-    <Card>
-      <CardContent className="space-y-6">
+    <Card className="student-report-card">
+      <CardContent className="student-report-content space-y-6">
 
         {/* Student Information */}
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="student-report-heading flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <GraduationCap
               size={40}
@@ -245,7 +246,7 @@ export default function StudentReportCardView() {
 
         {/* Summary */}
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="student-report-summary grid grid-cols-2 gap-4 lg:grid-cols-4">
           {summaryItems.map(item => (
             <div
               key={item.label}
@@ -264,13 +265,15 @@ export default function StudentReportCardView() {
 
         {/* Examination Results */}
 
-        <DataTable
-          columns={columns}
-          data={results}
-          getRowId={row => row._id}
-          caption="Student Report Card"
-          emptyMessage="No examination results recorded."
-        />
+        <div className="student-report-table">
+          <DataTable
+            columns={columns}
+            data={results}
+            getRowId={row => row._id}
+            caption="Student Report Card"
+            emptyMessage="No examination results recorded."
+          />
+        </div>
 
         {/* Performance Chart */}
 
@@ -281,7 +284,7 @@ export default function StudentReportCardView() {
               Exam-wise Performance
             </h3>
 
-            <div className="h-72 min-w-0">
+            <div className="student-report-screen-chart h-72 min-w-0">
               <ResponsiveContainer
                 width="100%"
                 height="100%"
@@ -296,14 +299,22 @@ export default function StudentReportCardView() {
                   <XAxis
                     dataKey="name"
                     fontSize={11}
+                    tick={{ fill: 'var(--app-muted)' }}
+                    stroke="var(--app-border)"
                   />
 
                   <YAxis
                     domain={[0, 100]}
                     unit="%"
+                    tick={{ fill: 'var(--app-muted)' }}
+                    stroke="var(--app-border)"
                   />
 
                   <Tooltip
+                    formatter={value =>
+                      value == null ? 'N/A' : `${value}%`
+                    }
+                    cursor={{ fill: 'var(--app-muted)', opacity: 0.12 }}
                     contentStyle={{
                       background: 'var(--app-surface)',
                       color: 'var(--app-foreground)',
@@ -318,6 +329,36 @@ export default function StudentReportCardView() {
                   />
                 </BarChart>
               </ResponsiveContainer>
+            </div>
+
+            {/* Static, page-friendly chart for printing. It does not depend
+                on ResponsiveContainer measurements or chart animation. */}
+            <div className="student-report-print-chart" aria-hidden="true">
+              {chartData.map(entry => (
+                <div
+                  key={entry.id}
+                  className="student-report-print-bar-row"
+                >
+                  <span data-print-label={entry.name} />
+                  <div className="student-report-print-track">
+                    {entry.percentage !== null && (
+                      <div
+                        className="student-report-print-bar"
+                        style={{
+                          width: `${Math.max(0, Math.min(100, entry.percentage))}%`,
+                        }}
+                      />
+                    )}
+                  </div>
+                  <span
+                    data-print-label={
+                      entry.percentage === null
+                        ? 'N/A'
+                        : `${entry.percentage.toFixed(2)}%`
+                    }
+                  />
+                </div>
+              ))}
             </div>
 
           </div>
