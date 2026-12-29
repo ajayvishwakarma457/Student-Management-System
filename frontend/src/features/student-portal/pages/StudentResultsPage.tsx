@@ -8,46 +8,11 @@ import {
 import { Button } from
   '../../../components/ui';
 
-import PageLoader from
-  '../../../components/common/PageLoader';
-
-import { ErrorState } from
-  '../../../components/common/ErrorState';
-
-// import StudentResourcePage from
-//   '../components/StudentResourcePage';
-
 import StudentResultsView from
   '../components/StudentResultsView';
 
-import ReportCard from
-  '../../results/components/ReportCard';
-
-import { useStudentReportCard } from
-  '../hooks/useStudentPortal';
-
-function StudentReportCardView() {
-  const query = useStudentReportCard();
-
-  if (query.isLoading) {
-    return <PageLoader />;
-  }
-
-  if (query.isError || !query.data) {
-    return (
-      <ErrorState
-        title="Unable to load report card"
-        message={query.error?.message}
-
-        onRetry={() => {
-          void query.refetch();
-        }}
-      />
-    );
-  }
-
-  return <ReportCard report={query.data} />;
-}
+import StudentReportCardView from
+  '../components/StudentReportCardView';
 
 export default function StudentResultsPage() {
   const [mode, setMode] = useState<
@@ -56,14 +21,15 @@ export default function StudentResultsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-3">
+
+      <div className="flex flex-wrap gap-3 print:hidden">
+
         <Button
           variant={
             mode === 'results'
               ? 'primary'
               : 'outline'
           }
-
           onClick={() => setMode('results')}
         >
           <ChartBar size={16} />
@@ -76,19 +42,20 @@ export default function StudentResultsPage() {
               ? 'primary'
               : 'outline'
           }
-
           onClick={() => setMode('report')}
         >
           <FileText size={16} />
           My Report Card
         </Button>
+
       </div>
 
       {mode === 'results' ? (
-  <StudentResultsView />
-) : (
-  <StudentReportCardView />
-)}
+        <StudentResultsView />
+      ) : (
+        <StudentReportCardView />
+      )}
+
     </div>
   );
 }
