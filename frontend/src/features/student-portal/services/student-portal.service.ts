@@ -32,14 +32,21 @@ import type {
   StudentCoursesResponse,
   StudentCoursesQueryParams,
   StudentExamsData,
-StudentExamsResponse,
-StudentExamsQueryParams,
-StudentResultsData,
-StudentResultsResponse,
-StudentResultsQueryParams,
-StudentReportCardData,
-StudentReportCardResponse,
-StudentReportCardQueryParams,
+  StudentExamsResponse,
+  StudentExamsQueryParams,
+  StudentResultsData,
+  StudentResultsResponse,
+  StudentResultsQueryParams,
+  StudentReportCardData,
+  StudentReportCardResponse,
+  StudentReportCardQueryParams,
+  StudentAttendanceData,
+  StudentAttendanceResponse,
+  StudentAttendanceQueryParams,
+  StudentBasicProfile,
+  StudentBasicProfileResponse,
+  StudentDetailedProfile,
+  StudentDetailedProfileResponse,
 } from '../types/student-portal.types';
 
 import type {
@@ -51,11 +58,7 @@ import { apiService } from '../../../services/api.service';
 
 import type { ApiResponse } from '../../../types/api.types';
 
-import type {
-  StudentAttendanceData,
-  StudentAttendanceResponse,
-  StudentAttendanceQueryParams,
-} from '../types/student-portal.types';
+
 
 
 
@@ -229,12 +232,11 @@ function buildRows(
         description:
           `Enrolled: ${enrollment.enrollmentDate}`,
 
-        details: `${
-          academicRepository.subjects.filter(
-            (subject) =>
-              subject.courseId === enrollment.courseId
-          ).length
-        } subjects`,
+        details: `${academicRepository.subjects.filter(
+          (subject) =>
+            subject.courseId === enrollment.courseId
+        ).length
+          } subjects`,
 
         status: enrollment.status,
       }));
@@ -291,7 +293,7 @@ function buildRows(
 }
 
 export const studentPortalService = {
-    async getDashboard(
+  async getDashboard(
     signal?: AbortSignal
   ): Promise<StudentDashboard> {
     const response = await apiService.get<
@@ -303,78 +305,78 @@ export const studentPortalService = {
     return response.data;
   },
 
-async getCourses(
-  params: StudentCoursesQueryParams = {},
-  signal?: AbortSignal
-): Promise<StudentCoursesData> {
-  const response =
-    await apiService.get<StudentCoursesResponse>(
-      '/student/courses',
-      {
-        params,
-        signal,
-      }
-    );
+  async getCourses(
+    params: StudentCoursesQueryParams = {},
+    signal?: AbortSignal
+  ): Promise<StudentCoursesData> {
+    const response =
+      await apiService.get<StudentCoursesResponse>(
+        '/student/courses',
+        {
+          params,
+          signal,
+        }
+      );
 
-  return response.data;
-},
+    return response.data;
+  },
 
-async getAttendance(
-  params: StudentAttendanceQueryParams = {},
-  signal?: AbortSignal
-): Promise<StudentAttendanceData> {
-  const response =
-    await apiService.get<StudentAttendanceResponse>(
-      '/student/attendance',
+  async getAttendance(
+    params: StudentAttendanceQueryParams = {},
+    signal?: AbortSignal
+  ): Promise<StudentAttendanceData> {
+    const response =
+      await apiService.get<StudentAttendanceResponse>(
+        '/student/attendance',
+        { params, signal }
+      );
+
+    return response.data;
+  },
+
+  async getExams(
+    params: StudentExamsQueryParams = {},
+    signal?: AbortSignal
+  ): Promise<StudentExamsData> {
+    const response = await apiService.get<StudentExamsResponse>(
+      '/student/exams',
       { params, signal }
     );
 
-  return response.data;
-},
+    return response.data;
+  },
 
-async getExams(
-  params: StudentExamsQueryParams = {},
-  signal?: AbortSignal
-): Promise<StudentExamsData> {
-  const response = await apiService.get<StudentExamsResponse>(
-    '/student/exams',
-    { params, signal }
-  );
+  async getResults(
+    params: StudentResultsQueryParams = {},
+    signal?: AbortSignal
+  ): Promise<StudentResultsData> {
+    const response =
+      await apiService.get<StudentResultsResponse>(
+        '/student/results',
+        {
+          params,
+          signal,
+        }
+      );
 
-  return response.data;
-},
+    return response.data;
+  },
 
-async getResults(
-  params: StudentResultsQueryParams = {},
-  signal?: AbortSignal
-): Promise<StudentResultsData> {
-  const response =
-    await apiService.get<StudentResultsResponse>(
-      '/student/results',
-      {
-        params,
-        signal,
-      }
-    );
+  async getReportCardData(
+    params: StudentReportCardQueryParams = {},
+    signal?: AbortSignal
+  ): Promise<StudentReportCardData> {
+    const response =
+      await apiService.get<StudentReportCardResponse>(
+        '/student/report-card',
+        {
+          params,
+          signal,
+        }
+      );
 
-  return response.data;
-},
-
-async getReportCardData(
-  params: StudentReportCardQueryParams = {},
-  signal?: AbortSignal
-): Promise<StudentReportCardData> {
-  const response =
-    await apiService.get<StudentReportCardResponse>(
-      '/student/report-card',
-      {
-        params,
-        signal,
-      }
-    );
-
-  return response.data;
-},
+    return response.data;
+  },
 
   async getResources(
     resource: StudentResource
@@ -463,10 +465,10 @@ async getReportCardData(
       percentage:
         totalMarks > 0
           ? Number(
-              (
-                marksObtained / totalMarks * 100
-              ).toFixed(2)
-            )
+            (
+              marksObtained / totalMarks * 100
+            ).toFixed(2)
+          )
           : null,
 
       status:
@@ -477,4 +479,43 @@ async getReportCardData(
             : 'PASS',
     };
   },
+
+  async getBasicProfile(
+    signal?: AbortSignal
+  ): Promise<StudentBasicProfile> {
+    const response =
+      await apiService.get<StudentBasicProfileResponse>(
+        '/student/profile',
+        {
+          signal,
+        }
+      );
+
+    return response.data;
+  },
+
+  async getDetailedProfile(
+  signal?: AbortSignal
+): Promise<StudentDetailedProfile | null> {
+  try {
+    const response =
+      await apiService.get<StudentDetailedProfileResponse>(
+        '/student/student-profile',
+        {
+          signal,
+        }
+      );
+
+    return response.data;
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      error.statusCode === 404
+    ) {
+      return null;
+    }
+
+    throw error;
+  }
+},
 };
