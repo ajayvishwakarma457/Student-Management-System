@@ -379,3 +379,63 @@ export interface StudentReportCardQueryParams {
   courseId?: string;
   subjectId?: string;
 }
+
+
+// ============================================
+// Student Profile — Real Backend API
+// ============================================
+
+export type StudentPortalStatus =
+  | 'ACTIVE'
+  | 'INACTIVE';
+
+export type StudentPortalGender =
+  | 'MALE'
+  | 'FEMALE'
+  | 'OTHER';
+
+// Basic Student Profile
+
+export interface StudentBasicProfile {
+  _id: string;
+  studentCode: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  admissionDate: string;
+  status: StudentPortalStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type StudentBasicProfileResponse =
+  ApiResponse<StudentBasicProfile>;
+
+// Student Address
+
+export interface StudentProfileAddress {
+  street?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  postalCode?: string;
+}
+
+// Detailed Student Profile
+
+export interface StudentDetailedProfile {
+  _id: string;
+  studentId: string;
+  dateOfBirth: string;
+  gender?: StudentPortalGender;
+  address?: StudentProfileAddress;
+  guardianName?: string;
+  guardianPhone?: string;
+  profileImage?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type StudentDetailedProfileResponse =
+  ApiResponse<StudentDetailedProfile>;
