@@ -16,7 +16,7 @@ import type {
   StudentAttendanceQueryParams,
   StudentExamsQueryParams,
   StudentResultsQueryParams,
-StudentReportCardQueryParams,
+  StudentReportCardQueryParams,
 } from '../types/student-portal.types';
 
 
@@ -288,6 +288,82 @@ export function useStudentReportCardData(
         params,
         signal
       ),
+
+    enabled,
+
+    staleTime: 30_000,
+
+    placeholderData: undefined,
+  });
+}
+
+
+// ============================================
+// Basic Student Profile
+// ============================================
+
+export function useStudentBasicProfile() {
+  const user = useAuthStore(
+    (state) => state.user
+  );
+
+  const status = useAuthStore(
+    (state) => state.status
+  );
+
+  const enabled =
+    !env.ENABLE_MOCK_AUTH &&
+    status === 'authenticated' &&
+    user?.role === ROLES.STUDENT &&
+    Boolean(user.id);
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      'basic-profile',
+      enabled ? user?.id : undefined,
+    ],
+
+    queryFn: ({ signal }) =>
+      studentPortalService.getBasicProfile(signal),
+
+    enabled,
+
+    staleTime: 30_000,
+
+    placeholderData: undefined,
+  });
+}
+
+
+// ============================================
+// Detailed Student Profile
+// ============================================
+
+export function useStudentDetailedProfile() {
+  const user = useAuthStore(
+    (state) => state.user
+  );
+
+  const status = useAuthStore(
+    (state) => state.status
+  );
+
+  const enabled =
+    !env.ENABLE_MOCK_AUTH &&
+    status === 'authenticated' &&
+    user?.role === ROLES.STUDENT &&
+    Boolean(user.id);
+
+  return useQuery({
+    queryKey: [
+      ...queryKeys.studentPortal.all,
+      'detailed-profile',
+      enabled ? user?.id : undefined,
+    ],
+
+    queryFn: ({ signal }) =>
+      studentPortalService.getDetailedProfile(signal),
 
     enabled,
 
